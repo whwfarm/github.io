@@ -41,6 +41,16 @@ nav .ni,nav .ls,nav a.more,.fab{display:none}
 .crbars{max-height:560px;overflow-y:auto;padding-right:4px}.crbars .hb{grid-template-columns:minmax(0,9em) 1fr minmax(5.5em,auto)}.crbars .hb>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:600px){.crbars{max-height:none}.crbars .hb{grid-template-columns:minmax(0,5em) 1fr auto;gap:6px}}
 .crt{position:relative;display:block;height:14px}.crt i{height:14px;border-radius:0 4px 4px 0}.crt s{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink);opacity:.55}
+main .btn.ftog{display:none}
+@media (max-width:600px){
+ main .bar.fbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+ .fbar>input[type=search]{min-width:0}.fbar>select{min-width:0;max-width:44vw}.fbar>.muted{display:none}
+ main .filters .btn.ftog{display:inline-flex;white-space:nowrap}
+ main .filters>select,main .filters>.btn[data-act=selAll]{display:none}
+ main .filters.open>select{display:block;grid-column:1/-1;width:100%;max-width:none}
+ main .filters.open>.btn[data-act=selAll]{display:inline-flex;grid-column:1/-1;justify-self:start}
+ main .head .btn[data-imp]{display:none}
+}
 body.connecting nav,body.connecting .fab{display:none!important}
 .moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick .btn{padding:20px 10px;font-size:17px;font-weight:600;justify-content:center;text-align:center}
@@ -387,14 +397,15 @@ const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])
 /* ---------- views ---------- */
 function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
  return `<div class="head"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
- <div class="bar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
+ <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
  ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
 function fillList(col){const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
  $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records'}
 
 function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
  return `<div class="head"><div><h2>Herd inventory</h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
- <div class="bar"><input type="search" id="q-animals" placeholder="Search tag, name, breed, EID…" value="${esc(UI.q.animals||'')}" aria-label="Search herd">
+ <div class="bar fbar filters ${UI.fopen?'open':''}"><input type="search" id="q-animals" placeholder="Search tag, name, breed, EID…" value="${esc(UI.q.animals||'')}" aria-label="Search herd">
+ ${(()=>{const n=(h.status!=='Active'?1:0)+(h.type?1:0)+(h.pasture?1:0);return `<button class="btn s ftog" data-act="ftog" aria-expanded="${UI.fopen?'true':'false'}">Filters${n?` · ${n}`:''} <span aria-hidden="true">${UI.fopen?'▴':'▾'}</span></button>`})()}
  <select id="hf-status" aria-label="Status"><option value="">All statuses</option><optgroup label="Status">${['Active','Sold','Died','Culled','Reference (not in herd)'].map(s=>`<option ${h.status===s?'selected':''}>${s}</option>`).join('')}</optgroup><optgroup label="Cows &amp; heifers (active)">${[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']].map(([v,l])=>`<option value="${v}" ${h.status===v?'selected':''}>${l}</option>`).join('')}</optgroup></select>
  <select id="hf-type" aria-label="Class"><option value="">All classes</option>${TYPES.map(s=>`<option ${h.type===s?'selected':''}>${s}</option>`).join('')}</select>
  <select id="hf-pasture" aria-label="Pasture"><option value="">All pastures</option>${pastureNames().length?`<optgroup label="Only one pasture">${pastureNames().map(s=>`<option value="${esc(s)}" ${h.pasture===s?'selected':''}>${esc(s)}</option>`).join('')}</optgroup><optgroup label="All but one pasture">${pastureNames().map(s=>`<option value="!${esc(s)}" ${h.pasture==='!'+s?'selected':''}>All except ${esc(s)}</option>`).join('')}</optgroup>`:''}</select><button class="btn s" data-act="selAll">Select all shown</button><span class="muted" id="n-animals"></span></div>
@@ -486,7 +497,7 @@ function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
  ${S.pastures.length?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-bottom:22px">${[...S.pastures].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>{const here=act.filter(a=>a.pasture===p.name);const lg=S.grazing.filter(g=>g.pasture===p.name).sort((a,b)=>a.date<b.date?1:-1)[0];const cap=num(p.capacity);
  return `<div class="card pcard"><div class="head" style="margin:0"><h3>${esc(p.name)}</h3><button class="btn s" data-edit="pastures:${esc(p.id)}">Edit</button></div><div class="facts"><div><span>Head now</span><b class="${cap&&here.length>cap?'warn':''}">${here.length}${cap?' / '+cap:''}</b></div><div><span>Acres</span>${nf(num(p.acres))}</div><div><span>Acres per head</span>${here.length&&num(p.acres)?nf(num(p.acres)/here.length,1):'—'}</div><div><span>Water</span>${esc(p.water||'—')}</div></div>
  ${S.exposures.filter(x=>!x.dateOut&&x.pasture===p.name).map(x=>`<p style="margin:8px 0 0">Bull ${chip(x.bull)} <span class="muted">in since ${dshort(x.dateIn)}</span></p>`).join('')}<p class="note">${esc(p.forage||'')}${lg?` · Last: ${esc(lg.action)} ${dshort(lg.date)}`:''}</p><div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="showPasture" data-p="${esc(p.name)}">Show animals</button>${here.length?`<button class="btn s" data-act="moveP" data-p="${esc(p.name)}">Move these ${here.length}</button>`:''}${S.exposures.some(x=>!x.dateOut&&x.pasture===p.name)?'':`<button class="btn s" data-act="turnoutP" data-p="${esc(p.name)}">Turn out bull here</button>`}</div></div>`}).join('')}</div>`:'<div class="empty card" style="margin-bottom:22px">No pastures yet. Add your pastures and traps, then assign animals to them from the Herd page.</div>'}
- <h3>Grazing log</h3><div class="bar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log"><span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
+ <h3>Grazing log</h3><div class="bar fbar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log"><span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
 
 function feedView(){const inv={};S.feed.forEach(f=>{const k=(f.item||'?')+'|'+(f.unit||'');const o=inv[k]||(inv[k]={item:f.item,unit:f.unit,kind:f.kind,in:0,out:0,cost:0,bq:0});const q=num(f.qty)||0;if(f.dir==='Purchased'){o.in+=q;o.cost+=num(f.cost)||0;o.bq+=q}else o.out+=q});
  const rows=Object.values(inv).sort((a,b)=>(a.item||'').localeCompare(b.item||''));
@@ -500,7 +511,7 @@ function financeView(){const ys=years('finance');const Y=UI.yr.finance??(ys[0]||
  return `<div class="head"><div><h2>Finances${Y?' '+Y:''}</h2><p>Income and expenses, cost per cow and break-even.</p></div><button class="btn p" data-add="finance">+ Add transaction</button></div>
  <div class="kpis"><div class="kpi"><b class="ok">${money(inc)}</b><span>Income</span></div><div class="kpi"><b>${money(exp)}</b><span>Expenses</span></div><div class="kpi"><b class="${inc-exp<0?'warn':'ok'}">${money(inc-exp)}</b><span>Net</span></div><div class="kpi"><b>${cows?money(exp/cows):'—'}</b><span>Cost per cow</span><small>${cows} cows & bred heifers</small></div><div class="kpi"><b>${ss&&ss.lbs?'$'+nf(exp/(ss.lbs/100),2):'—'}</b><span>Break-even per cwt weaned</span><small>${ss&&ss.lbs?nf(ss.lbs)+' lb weaned':'Needs weaning weights'}</small></div></div>
  <div class="card" style="margin-bottom:16px"><h3>By category</h3>${bars||'<p class="muted">No transactions.</p>'}</div>
- <div class="bar"><input type="search" id="q-finance" placeholder="Search transactions…" value="${esc(UI.q.finance||'')}" aria-label="Search"><select id="y-finance" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==Y?'selected':''}>${v}</option>`).join('')}</select><span id="n-finance" class="muted"></span></div><div id="tb"></div>`}
+ <div class="bar fbar"><input type="search" id="q-finance" placeholder="Search transactions…" value="${esc(UI.q.finance||'')}" aria-label="Search"><select id="y-finance" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==Y?'selected':''}>${v}</option>`).join('')}</select><span id="n-finance" class="muted"></span></div><div id="tb"></div>`}
 
 function reportsView(){const ss=seasons();const Y=UI.ryr||lastSeason();const s=season(Y);const t=today();
  const row=(k,v,n)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td><td class="muted">${n||''}</td></tr>`;
@@ -876,6 +887,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
  else if(a==='selClear'){UI.sel.clear();render()}
  else if(a==='selAll')selAllShown(true);
+ else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selHealth'||a==='selWeigh'){const tags=S.animals.filter(x=>UI.sel.has(x.id)).map(x=>x.tag);if(a==='selHealth')openForm('health',null,{tag:tags.join(', '),date:today()});else weighMany(tags)}
  else if(a==='showPasture'){UI.herd={status:'Active',type:'',pasture:d.p};location.hash='herd'}
  else if(a==='saveFarm'){const v=$('#farmName').value.trim()||'Cow-Calf Records';await put('settings',{...(S.settings.find(s=>s.id==='farm')||{}),id:'farm',name:v});toast('Saved.')}
