@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>window.COWCALF_HOSTED=1</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7d2117">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js')})</script>
+<title>Cow-Calf Records</title>
+<meta name="claude:search" content="A cow-calf herd record keeping app for beef cattle ranches. Track every animal by ear tag, plus breeding, preg checks, calving, health treatments with withdrawal dates, weights and adjusted 205-day weaning weights, pastures, feed inventory, finances and tasks. Includes a dashboard with calving distribution chart, alerts and herd performance reports, plus importing cows and other records from Excel or CSV spreadsheets, bull turnout to pastures with automatic sire matching for calves, and a three-generation pedigree tree for each animal. Like a rancher's tally book or herd management software.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, plain-spoken ranch work tool; numbers first, no fuss.
+   IDEA: the rancher's tally book, where every animal is its yellow ear tag.
+   PICTURE: calving-season bar chart on the dashboard; ear-tag chips everywhere a cow is named.
+   COLOUR and TYPE: barn red band, white ground, ear-tag yellow accent; Barlow Condensed for tags/heads, Barlow body.
+   LAYOUT: red header band with scrolling section tabs, then one working view at a time. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#14110f);--card:light-dark(#fff,#1e1915);--ink:light-dark(#1d1a17,#efe9e3);--mute:light-dark(#6b625a,#a99e93);--line:light-dark(#e4ded6,#3a312a);--red:light-dark(#7d2117,#9c3326);--redbg:light-dark(#7d2117,#3d130e);--soft:light-dark(#f3efe9,#26201b);--tag:#f4c430;--tagink:#2a2100;--ok:light-dark(#2f6b3a,#86c993);--warn:light-dark(#b23a12,#ff9670)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,42px)}h3{font-size:22px;margin:0 0 10px}
+header{background:var(--redbg);color:#fff;padding:18px max(4vw,14px) 0}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;max-width:1240px;margin:auto}
+.brand{display:flex;gap:12px;align-items:center}.brand h1{font-size:30px}
+.brand small{display:block;font:500 14px Barlow;opacity:.8}
+.mode{font-size:13px;opacity:.85;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 10px}
+nav{display:flex;gap:2px;overflow-x:auto;max-width:1240px;margin:14px auto 0;scrollbar-width:none}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 14px;font-weight:600;border-radius:8px 8px 0 0;opacity:.85}
+nav a:hover{opacity:1;background:rgba(255,255,255,.1)}nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+nav .ni,nav .ls,nav a.more,.fab{display:none}
+.hnote{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-width:140px;max-width:280px;white-space:normal;font-size:13px;line-height:1.35}
+@media (max-width:600px){table.stack td:has(.hnote){grid-column:1/-1}.hnote{max-width:none}}
+.crstats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:8px}
+.crbars{max-height:560px;overflow-y:auto;padding-right:4px}.crbars .hb{grid-template-columns:minmax(0,9em) 1fr minmax(5.5em,auto)}.crbars .hb>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.crbars{max-height:none}.crbars .hb{grid-template-columns:minmax(0,5em) 1fr auto;gap:6px}}
+.crt{position:relative;display:block;height:14px}.crt i{height:14px;border-radius:0 4px 4px 0}.crt s{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink);opacity:.55}
+body.connecting nav,body.connecting .fab{display:none!important}
+.moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick .btn{padding:20px 10px;font-size:17px;font-weight:600;justify-content:center;text-align:center}
+@media(max-width:600px){
+ header{padding-top:12px}header .top{flex-wrap:nowrap}.mode{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48vw}
+ nav{position:fixed;inset-inline:0;bottom:0;z-index:30;margin:0;max-width:none;gap:0;overflow:visible;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+ nav a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mute);padding:8px 2px 9px;border-radius:0;font-size:12px;opacity:1}
+ nav a.x{display:none}nav a.more{display:flex}nav .lw{display:none}nav .ls{display:inline}nav .ni{display:block;font-size:21px;line-height:1.1}
+ nav a.on{background:none;color:var(--red);font-weight:700}nav a:hover{background:none}
+ main{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+ .fab{display:block;position:fixed;inset-inline-end:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:31;width:60px;height:60px;border-radius:50%;border:0;background:var(--red);color:#fff;font:600 34px/1 Barlow,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
+ dialog[open]~.fab,body:has(dialog[open]) .fab{display:none}
+ .btn{min-height:44px}
+}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,14px) 60px}
+.head{display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.head p{margin:4px 0 0;color:var(--mute)}
+.tag{display:inline-block;border:0;background:var(--tag);color:var(--tagink);font:700 16px/1 'Barlow Condensed',sans-serif;padding:10px 8px 4px;min-width:40px;text-align:center;border-radius:46% 46% 7px 7px/34% 34% 7px 7px;position:relative;cursor:pointer;box-shadow:inset 0 -2px 0 rgba(0,0,0,.12);white-space:nowrap;vertical-align:middle}
+.tag::before{content:'';position:absolute;top:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:rgba(0,0,0,.4)}
+.tag.big{font-size:44px;padding:22px 18px 8px;min-width:96px}.tag.big::before{width:10px;height:10px;margin-left:-5px;top:6px}
+.tag.m{background:#8fc0e8}.tag.x{background:#c9c3bb}
+.btn{font:600 15px Barlow;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:0 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}.btn.s{min-height:34px;padding:0 10px;font-size:14px}
+.btn.d{color:var(--warn)}.btn:hover{filter:brightness(1.06)}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+.bar input,.bar select{width:auto;min-width:140px}.bar input[type=search]{flex:1 1 220px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font:700 clamp(28px,3.4vw,38px)/1.05 'Barlow Condensed';white-space:nowrap}.kpi span{color:var(--mute);font-size:14px}
+.kpi small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;color:var(--mute);font-size:13px;white-space:nowrap;cursor:pointer;user-select:none}
+tbody tr:hover{background:var(--soft)}tr.click{cursor:pointer}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.nw{white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;background:var(--soft);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.w{color:var(--warn)}
+.muted{color:var(--mute)}.warn{color:var(--warn)}.ok{color:var(--ok)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.alerts li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alerts{list-style:none;margin:0;padding:0}.alerts h4{margin:14px 0 2px;font-size:14px;color:var(--mute)}
+.hb{display:grid;grid-template-columns:minmax(0,9em) 1fr auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.hb i{display:block;height:14px;background:var(--red);border-radius:3px}.hb i.inc{background:var(--ok)}
+dialog{border:0;border-radius:14px;padding:0;background:var(--card);color:var(--ink);width:min(760px,96vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(20,10,5,.55)}
+.dh{position:sticky;top:0;background:var(--card);padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:1}
+.db{padding:18px 20px}.df{position:sticky;bottom:0;background:var(--card);padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.form label span{display:block;font-size:14px;font-weight:600;margin-bottom:3px}.form .wide{grid-column:1/-1}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px 16px;margin:14px 0}
+.facts div span{display:block;font-size:13px;color:var(--mute)}
+.sec{margin-top:22px}.sec h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1a17;color:#fff;padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:9;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.toast button{background:none;border:0;color:var(--tag);font:700 15px Barlow;cursor:pointer;min-height:32px}
+.ped{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));grid-auto-rows:minmax(46px,auto);gap:4px 22px;min-width:660px;margin-top:6px}
+.pn{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 10px;border-left:3px solid var(--line);position:relative}
+.pn.ps{border-color:#8fc0e8}.pn.pd{border-color:var(--tag)}.pn.p0{border-color:var(--red)}
+.pn:not(.p0)::before{content:'';position:absolute;left:-22px;top:50%;width:19px;border-top:1px solid var(--line)}
+.pn small{font-size:12px;color:var(--mute)}.pnm{font-size:13px;color:var(--mute)}
+.pcard h3{margin:0}.pcard .facts{margin:10px 0 0}
+.note{font-size:13px;color:var(--mute)}
+.combo{position:relative;display:flex}.combo input{border-radius:8px 0 0 8px}
+.cbtn{flex:none;width:44px;border:1px solid var(--line);border-left:0;border-radius:0 8px 8px 0;background:var(--soft);color:var(--ink);font-size:16px;cursor:pointer}
+.cl{position:absolute;top:100%;left:0;right:0;min-width:min(320px,82vw);z-index:5;max-height:280px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.22);margin-top:4px}
+.cl div{padding:7px 10px;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.cl div.on,.cl div:hover{background:var(--soft)}.cl div.sel{font-weight:600}.cl div.sel::after{content:'✓';margin-left:auto;color:var(--ok)}
+.cl .tag{font-size:14px;padding:8px 6px 3px;min-width:36px;cursor:pointer}
+.sel{display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--soft);padding:8px 10px;border-radius:10px;margin-bottom:10px}.sel.on{display:flex}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)}
+@media(prefers-reduced-motion:no-preference){.fig rect.b{transition:height .3s,y .3s}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding-block:12px;position:relative}.stack tr:has(>td>input[type=checkbox]){padding-inline-end:34px}.stack td.nil{display:none}.stack td{display:block;border:0;padding:0;text-align:start;min-width:0;overflow-wrap:anywhere}.stack td::before{content:attr(data-l);display:block;font-size:11px;line-height:1.3;color:var(--mute)}.stack td:empty{display:none}.stack td:has(>input[type=checkbox]){position:absolute;inset-inline-end:0;top:10px}.stack td:has(>input[type=checkbox]) input{width:22px;height:22px}.stack td:has(>input[type=checkbox])::before{display:none}.brand h1{font-size:22px}.brand small{display:none}}
+</style>
+<script>
+/* If the app fails to start, show why instead of "Loading records…" forever. */
+window.__appErr=[];
+function __showErr(msg){window.__appErr.push(msg);const m=document.getElementById('main');if(m&&/Loading records/.test(m.textContent))m.innerHTML='<div style="padding:16px;border:2px solid #b3261e;border-radius:10px;max-width:700px"><b>The app could not start.</b><p>Please copy this message and send it to whoever set up the app:</p><pre style="white-space:pre-wrap;font-size:13px"></pre></div>';const p=m&&m.querySelector('pre');if(p)p.textContent=window.__appErr.join('\n')}
+addEventListener('error',e=>__showErr((e.message||'Error')+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+':'+e.colno+')':'')+(e.error&&e.error.stack?'\n'+String(e.error.stack).split('\n').slice(0,4).join('\n'):'')));
+addEventListener('unhandledrejection',e=>__showErr('Unhandled: '+(e.reason&&(e.reason.stack||e.reason.message)||e.reason)));
+addEventListener('load',()=>setTimeout(()=>{const m=document.getElementById('main');if(m&&/Loading records/.test(m.textContent))__showErr('The app code never ran. The Index file may be incomplete: check that it ends with </'+'html>.')},8000));
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||'';if(/^[—–-]?$/.test(c.textContent.trim())&&!c.querySelector('input,button,select,a'))c.classList.add('nil')}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="top">
+  <div class="brand"><span class="tag" aria-hidden="true" style="cursor:default">CC</span><div><h1 id="farm">Cow-Calf Records</h1><small>Herd, breeding, calving, health and money in one tally book</small></div></div>
+  <span class="mode" id="mode">Saved in this browser</span>
+ </div>
+ <nav id="nav"></nav>
+</header>
+<main id="main"><p class="empty">Loading records…</p></main>
+<button class="fab" data-act="quick" aria-label="Quick entry: new calf, treatment, weight…">+</button>
+<datalist id="tags"></datalist>
+<dialog id="dlg"></dialog>
+<div id="toast" class="toast" hidden></div>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{if(!s||!/^\d{4}-\d\d-\d\d/.test(s))return null;const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const fd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>fd(new Date());
+const addDays=(s,n)=>{const d=pd(s);if(!d)return '';d.setDate(d.getDate()+Math.round(n));return fd(d)};
+const diff=(a,b)=>{const x=pd(a),y=pd(b);return x&&y?Math.round((y-x)/864e5):null};
+const yr=s=>s?+s.slice(0,4):null;
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nf=(n,d=0)=>n==null||isNaN(n)?'—':n.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d===2?2:0});
+const money=n=>n==null?'—':(n<0?'−$':'$')+Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:0});
+const pct=(a,b)=>b?nf(a/b*100,0)+'%':'—';
+const avg=a=>{a=a.filter(x=>x!=null&&!isNaN(x));return a.length?a.reduce((s,x)=>s+x,0)/a.length:null};
+const sum=a=>a.reduce((s,x)=>s+(+x||0),0);
+const dshort=s=>{const d=pd(s);return d?d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—'};
+const ageTxt=dob=>{const n=diff(dob,today());if(n==null)return '—';if(n<60)return n+' d';if(n<730)return Math.floor(n/30.44)+' mo';return nf(n/365.25,1)+' yr'};
+const easeN=e=>parseInt(e)||null;
+/* one set of words for a calf on calving records, whatever older or imported records say */
+const calfKind=c=>{const n=String(c?.sex??'').toLowerCase().replace(/[^a-z]/g,'');if(!n)return '';if(['heifer','heifercalf','female','f','h'].includes(n))return 'Heifer calf';if(['steer','steercalf','s'].includes(n))return 'Steer';if(['bull','bullcalf','male','m','b'].includes(n))return 'Bull calf';return String(c.sex)};
+
+/* ---------- schema ---------- */
+const TYPES=['Cow','Bred heifer','Replacement heifer','Heifer calf','Bull calf','Steer','Bull','Feeder'];
+const FEMALE=['Cow','Bred heifer','Replacement heifer','Heifer calf'];
+const EASE=['1 – No assistance','2 – Easy pull','3 – Hard pull','4 – C-section','5 – Abnormal presentation'];
+const CATS={Expense:['Feed & hay','Vet & medicine','Breeding & semen','Cattle purchase','Pasture rent','Labor','Fuel','Equipment & repairs','Fencing & water','Trucking','Supplies','Insurance & taxes','Other'],Income:['Calf sales','Cull sales','Breeding stock sales','Insurance / programs','Other']};
+const pastureNames=()=>S.pastures.map(p=>p.name).filter(Boolean).sort();
+const SCH={
+ animals:{t:'Herd',one:'animal',f:[['tag','Ear tag','t',0,1],['name','Name','t'],['eid','EID / RFID','t'],['sex','Sex','s',['Female','Male'],1],['type','Class','s',TYPES,1],['status','Status','s',['Active','Sold','Died','Culled','Reference (not in herd)'],1],['breed','Breed','t'],['color','Color / markings','t'],['dob','Birth date','d'],['dam','Dam tag','g'],['sire','Sire','g'],['pasture','Pasture','s',pastureNames],['pastureDate','In pasture since','d'],['origin','Origin','s',['Raised','Purchased']],['purchaseDate','Purchase date','d'],['purchasePrice','Purchase price $','n'],['disposalDate','Sold / died / culled date','d'],['disposalPrice','Sale price $','n'],['disposalReason','Disposal reason','t'],['notes','Notes','a']]},
+ breeding:{t:'Breeding',one:'breeding record',f:[['cow','Cow / heifer tag','g',0,1],['method','Method','s',['AI','Natural','ET'],1],['date','Breeding / exposure start','d',0,1],['exposureEnd','Exposure end (natural)','d'],['sire','Sire / semen','g'],['tech','Technician','t'],['checkDate','Preg check date','d'],['result','Preg result','s',['Pending','Bred','Open'],1],['fetalAge','Fetal age at check (days)','n'],['notes','Notes','a']]},
+ calving:{t:'Calving',one:'calving',f:[['dam','Dam tag','g',0,1],['date','Calving date','d',0,1],['calf','Calf tag (e.g. 2026-26)','t'],['sex','Calf','s',['Heifer calf','Bull calf','Steer'],1],['bw','Birth weight (lb)','n'],['ease','Calving ease','s',EASE,1],['vigor','Calf vigor','s',['Good','Slow','Weak']],['sire','Sire','g'],['outcome','Outcome','s',['Alive','Stillborn','Died after birth'],1],['notes','Notes','a']]},
+ health:{t:'Health',one:'health record',f:[['tag','Animals','g',0,1],['date','Date','d',0,1],['kind','Type','s',['Vaccination','Treatment','Deworming','Exam','Hoof / foot','Castration','Dehorning','Implant','Other'],1],['product','Product','t'],['dose','Dose','t'],['route','Route','s',['SQ','IM','Oral','Pour-on','Intranasal','IV','Topical']],['withdrawal','Meat withdrawal (days)','n'],['reason','Reason / diagnosis','t'],['by','Given by','t'],['lot','Lot / serial no.','t'],['cost','Cost $','n'],['notes','Notes','a']]},
+ weights:{t:'Weights',one:'weight',f:[['tag','Animal tag','g',0,1],['date','Date','d',0,1],['weight','Weight (lb)','n',0,1],['kind','Kind','s',['Routine','Weaning','Yearling','Sale','Purchase'],1],['bcs','Body condition score (1–9)','n'],['notes','Notes','a']]},
+ pastures:{t:'Pastures',one:'pasture',f:[['name','Pasture name','t',0,1],['acres','Acres','n'],['forage','Forage','t'],['water','Water source','t'],['capacity','Carrying capacity (head)','n'],['notes','Notes','a']]},
+ grazing:{t:'Grazing log',one:'grazing entry',f:[['date','Date','d',0,1],['pasture','Pasture','s',pastureNames,1],['action','Action','s',['Moved in','Moved out','Rested','Fertilized','Sprayed','Burned','Fence repair','Water repair'],1],['head','Head','n'],['tags','Animals','g'],['group','Group','t'],['notes','Notes','a']]},
+ feed:{t:'Feed',one:'feed entry',f:[['date','Date','d',0,1],['item','Item','t',0,1],['kind','Kind','s',['Hay','Silage','Grain','Protein supplement','Mineral','Salt','Lick tub','Other'],1],['dir','Purchased or fed','s',['Purchased','Fed / used'],1],['qty','Quantity','n',0,1],['unit','Unit (bales, tons, lb, bags)','t'],['cost','Total cost $','n'],['supplier','Supplier','t'],['notes','Notes','a']]},
+ finance:{t:'Finances',one:'transaction',f:[['date','Date','d',0,1],['type','Type','s',['Expense','Income'],1],['category','Category','s',()=>[...new Set([...CATS.Expense,...CATS.Income])],1],['amount','Amount $','n',0,1],['tag','Animal tag (optional)','g'],['desc','Description','t'],['notes','Notes','a']]},
+ tasks:{t:'Tasks',one:'task',f:[['due','Due date','d',0,1],['title','Task','t',0,1],['tag','Animal tag (optional)','g'],['done','Done','s',['No','Yes'],1],['notes','Notes','a']]}
+};
+const NAMES=[...Object.keys(SCH),'exposures','settings'];
+const S={};NAMES.forEach(n=>S[n]=[]);
+let A=new Map();
+
+/* ---------- storage: shared db when published, browser storage otherwise ---------- */
+let db=null;const LS='cowcalf-records-v1';const got={};
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');NAMES.forEach(n=>S[n]=Array.isArray(j[n])?j[n]:[])}catch(e){}}
+function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){toast('This browser could not save. Export a backup from Data.')}}
+async function retry(fn){for(let i=0;i<4;i++){try{return await fn()}catch(e){if(i<3&&['unavailable','resource_exhausted'].includes(e?.code)){await new Promise(r=>setTimeout(r,400*(i+1)+Math.random()*300));continue}throw e}}}
+async function put(col,rec,quiet){rec.updated=new Date().toISOString();const L=S[col],i=L.findIndex(x=>x.id===rec.id);if(i>=0)L[i]=rec;else L.push(rec);
+ if(db){try{await retry(()=>db.collection(col).doc(rec.id).set(JSON.parse(JSON.stringify(rec))))}catch(e){toast('Not saved: '+(e?.code==='quota_exceeded'?'storage is full':e?.message||'error'))}}else if(GAS)gaQueue([{op:'up',c:col,r:rec}]);else saveLocal();gsDirty(col);if(!quiet)render()}
+async function remove(col,id,quiet){S[col]=S[col].filter(x=>x.id!==id);if(db){try{await retry(()=>db.collection(col).doc(id).delete())}catch(e){toast('Not deleted: '+(e?.message||'error'))}}else if(GAS)gaQueue([{op:'rm',c:col,id}]);else saveLocal();gsDirty(col);if(!quiet)render()}
+async function bulk(items,label){let n=0;const show=()=>{$('#mode').textContent=`${label} ${n}/${items.length}`};
+ if(GAS){const ts=new Date().toISOString();const by={};items.forEach(([c,r])=>{r.updated=ts;const L=S[c],i=L.findIndex(x=>x.id===r.id);if(i>=0)L[i]=r;else L.push(r);(by[c]=by[c]||[]).push(r)});gaQueue(Object.keys(by).flatMap(c=>by[c].map(r=>({op:'up',c,r}))));render();return}
+ if(!db){items.forEach(([c,r])=>{const L=S[c],i=L.findIndex(x=>x.id===r.id);if(i>=0)L[i]=r;else L.push(r)});saveLocal();new Set(items.map(x=>x[0])).forEach(gsDirty);render();return}
+ for(let i=0;i<items.length;i+=6){await Promise.all(items.slice(i,i+6).map(([c,r])=>put(c,r,1).then(()=>{n++})));show()}setMode();render()}
+function setMode(){$('#mode').textContent=GAS?gaStatus():db?'Saved to your shared records':'Saved in this browser only'}
+function subscribe(){let timer=setTimeout(()=>toast('Records can’t be reached yet — showing what this view has.'),10000);
+ NAMES.forEach(n=>db.collection(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){got[n]=1;if(NAMES.every(k=>got[k]))clearTimeout(timer)}sched()},e=>{clearTimeout(timer);toast('Live records stopped: '+(e?.message||e?.code))}))}
+let rq=0;function sched(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+
+/* ---------- Google Sheets live copy (through the viewer's Google Sheets connector) ---------- */
+const GSV='Google Sheets';
+const GS={mcp:null,ready:false,dirty:new Set(),timer:0,busy:false,msg:'',err:'',when:'',grid:{},prev:{},pending:null};
+const GS_COLS=[...Object.keys(SCH),'exposures'];
+const gsTab=c=>c==='exposures'?'Bull exposures':SCH[c].t;
+const gsCfg=()=>S.settings.find(s=>s.id==='gsheet')||null;
+function gsIdOf(u){u=String(u||'').trim();const m=u.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);return m?m[1]:/^[A-Za-z0-9_-]{25,}$/.test(u)?u:''}
+const gsQ=t=>`'${t.replace(/'/g,"''")}'`;
+function gsKeys(c){const base=SCH[c]?SCH[c].f.map(f=>f[0]):[];const extra=new Set();S[c].forEach(r=>Object.keys(r).forEach(k=>{if(k!=='id'&&k!=='updated'&&!base.includes(k))extra.add(k)}));return ['id',...base,...[...extra].sort(),'updated']}
+function gsLabel(c,k){if(k==='id')return 'Record ID (leave blank for new rows)';if(k==='updated')return 'Last changed';const f=SCH[c]?.f.find(x=>x[0]===k);return f?f[1]:k}
+function gsCell(v){if(v==null)return '';if(Array.isArray(v))return v.join(', ');if(typeof v==='object')return JSON.stringify(v);if(typeof v==='number'||typeof v==='boolean')return v;const s=String(v);return /^[=+\-@]/.test(s)&&isNaN(+s)?"'"+s:s}
+function gsErrText(e){const c=e?.code;return c==='server_not_connected'?'Google Sheets isn’t connected. Add it in claude.ai Settings → Connectors, then try again.':c==='needs_reauth'?'Google Sheets needs reconnecting in claude.ai Settings → Connectors.':c==='not_in_manifest'||c==='approval_required'||c==='consent_required'?'This page hasn’t been allowed to use Google Sheets. Press “Copy everything to the sheet” to be asked again.':c==='blocked_by_policy'?'Your organization blocks Google Sheets here.':c==='tool_error'?'Google Sheets refused: '+String(e.message||'').slice(0,200):'Google Sheets could not be reached ('+(c||'error')+').'}
+async function gsCall(tool,input){if(!GS.mcp)throw{code:'not_granted',message:'Connectors are not available in this view.'};const r=await GS.mcp.callTool(GSV,tool,input,{cache:false});let p=r?.payload;if(p&&typeof p==='object'&&p.content&&typeof p.content==='object'&&!Array.isArray(p.content))p=p.content;return p}
+async function gsMeta(id){const p=await gsCall('get_spreadsheet',{spreadsheetId:id,fields:['properties.title','sheets.properties.title','sheets.properties.sheetId','sheets.properties.gridProperties']});GS.grid={};(p?.sheets||[]).forEach(s=>{const q=s.properties||{};GS.grid[q.title]={id:q.sheetId,rows:q.gridProperties?.rowCount||1000,cols:q.gridProperties?.columnCount||26}});return p?.properties?.title||'your sheet'}
+async function gsEnsureTabs(id,cols){const add=cols.map(gsTab).filter(t=>!GS.grid[t]);if(add.length){await gsCall('update_spreadsheet',{spreadsheetId:id,requests:add.map(title=>({addSheet:{properties:{title,gridProperties:{rowCount:2000,columnCount:40}}}}))});await gsMeta(id)}}
+async function gsPushCol(id,c){const t=gsTab(c),keys=gsKeys(c);const sk=SCH[c]?.f.find(f=>f[2]==='d')?.[0];
+ const L=[...S[c]].sort((a,b)=>c==='animals'?String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true}):String(sk?a[sk]||'':'').localeCompare(String(sk?b[sk]||'':''))||String(a.id).localeCompare(String(b.id)));
+ let rows=[keys.map(k=>gsLabel(c,k)),...L.map(r=>keys.map(k=>gsCell(r[k])))];
+ if(!GS.prev[c]){const a=await gsCall('get_values',{spreadsheetId:id,range:gsQ(t)+'!A:A'}).catch(()=>null);const h=await gsCall('get_values',{spreadsheetId:id,range:gsQ(t)+'!1:1'}).catch(()=>null);GS.prev[c]={rows:(a?.values||[]).length,cols:(h?.values?.[0]||[]).length}}
+ const W=Math.max(keys.length,GS.prev[c].cols),H=Math.max(rows.length,GS.prev[c].rows);
+ const g=GS.grid[t];const need=[];if(g&&H>g.rows)need.push({appendDimension:{sheetId:g.id,dimension:'ROWS',length:H-g.rows+500}});if(g&&W>g.cols)need.push({appendDimension:{sheetId:g.id,dimension:'COLUMNS',length:W-g.cols+10}});
+ if(need.length){await gsCall('update_spreadsheet',{spreadsheetId:id,requests:need});await gsMeta(id)}
+ rows=rows.map(r=>r.concat(Array(W-r.length).fill('')));while(rows.length<H)rows.push(Array(W).fill(''));
+ await gsCall('update_values',{spreadsheetId:id,range:gsQ(t)+'!A1',values:rows});GS.prev[c]={rows:L.length+1,cols:keys.length}}
+function gsDirty(c){if(!GS_COLS.includes(c)||!gsCfg()?.sheetId||!GS.mcp)return;GS.dirty.add(c);clearTimeout(GS.timer);GS.timer=setTimeout(gsFlush,2500)}
+async function gsFlush(){const cfg=gsCfg();if(!cfg?.sheetId||!GS.mcp||!GS.dirty.size)return;if(GS.busy){clearTimeout(GS.timer);GS.timer=setTimeout(gsFlush,2000);return}
+ GS.busy=true;const cols=[...GS.dirty];GS.dirty.clear();GS.msg='Copying to Google Sheets…';gsShow();
+ try{if(!Object.keys(GS.grid).length)await gsMeta(cfg.sheetId);await gsEnsureTabs(cfg.sheetId,cols);for(const c of cols)await gsPushCol(cfg.sheetId,c);GS.err='';GS.when=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});GS.msg=''}
+ catch(e){cols.forEach(c=>GS.dirty.add(c));GS.err=gsErrText(e);GS.msg=''}
+ GS.busy=false;gsShow()}
+function gsShow(){const el=$('#gsStat');if(el)el.textContent=gsStatus();const m=$('#mode');if(m&&db&&gsCfg()?.sheetId)m.textContent='Saved to your shared records'+(GS.err?' · Google Sheet copy paused':GS.msg?' · copying to Google Sheets…':' · copied to Google Sheets')}
+function gsStatus(){const cfg=gsCfg();if(!cfg?.sheetId)return 'Not linked yet.';if(!GS.mcp)return 'Linked to '+(cfg.title||'a sheet')+'. Open this page on claude.ai to keep the sheet up to date.';return GS.err?GS.err:GS.msg?GS.msg:GS.dirty.size?'Changes waiting to copy…':GS.when?`Up to date with “${cfg.title||'your sheet'}” (last copy ${GS.when}).`:`Linked to “${cfg.title||'your sheet'}”. New changes are copied automatically.`}
+async function gsLink(){const u=$('#gsUrl')?.value||'';const id=gsIdOf(u);if(!id){toast('Paste the link of a Google Sheet (it contains /spreadsheets/d/…).');return}
+ if(!GS.mcp){toast('Google Sheets can only be reached when this page is open on claude.ai.');return}
+ GS.msg='Connecting to the sheet…';gsShow();
+ try{GS.grid={};GS.prev={};const title=await gsMeta(id);await put('settings',{...(gsCfg()||{}),id:'gsheet',sheetId:id,url:`https:\/\/docs.google.com/spreadsheets/d/${id}/edit`,title},1);GS.msg='';render();await gsPushAll()}
+ catch(e){GS.msg='';GS.err=gsErrText(e);render()}}
+async function gsPushAll(){const cfg=gsCfg();if(!cfg?.sheetId)return;GS_COLS.forEach(c=>GS.dirty.add(c));clearTimeout(GS.timer);await gsFlush();toast(GS.err?GS.err:'Every table is copied to your Google Sheet.')}
+function gsVal(c,k,v,old){v=typeof v==='string'?v.trim():v;if(typeof v==='string'&&/^'[=+\-@]/.test(v))v=v.slice(1);if(v===''||v==null)return '';
+ const f=SCH[c]?.f.find(x=>x[0]===k);if(Array.isArray(old))return String(v).split(/\s*,\s*/).filter(Boolean);
+ if(f?.[2]==='n'){const n=+String(v).replace(/[$,\s]/g,'');return isNaN(n)?String(v):n}
+ if(f?.[2]==='d'){const d=normDate(v);return d||String(v)}
+ if(c==='calving'&&k==='sex')return calfKind({sex:v});
+ if(typeof old==='number'){const n=+String(v).replace(/[$,\s]/g,'');if(!isNaN(n))return n}
+ return typeof v==='string'?v:String(v)}
+async function gsPullCheck(){const cfg=gsCfg();if(!cfg?.sheetId||!GS.mcp)return;GS.msg='Reading your Google Sheet…';gsShow();const out=[],news={},chg={};
+ try{for(const c of Object.keys(SCH)){const p=await gsCall('get_values',{spreadsheetId:cfg.sheetId,range:gsQ(gsTab(c))}).catch(e=>{if(e?.code==='tool_error')return null;throw e});const V=p?.values||[];if(V.length<1)continue;
+  const lab={};gsKeys(c).forEach(k=>{lab[gsLabel(c,k).toLowerCase()]=k;lab[k.toLowerCase()]=k});SCH[c].f.forEach(f=>lab[f[1].toLowerCase()]=f[0]);
+  const hk=V[0].map(h=>lab[String(h).trim().toLowerCase()]||null);
+  for(const row of V.slice(1)){if(!row.some(x=>String(x).trim()!==''))continue;const ii=hk.indexOf('id');const id=ii>=0?String(row[ii]||'').trim():'';const old=id?S[c].find(x=>x.id===id):null;
+   const rec=old?{...old}:{id:uid()};let diff=false;hk.forEach((k,i)=>{if(!k||k==='id'||k==='updated')return;const ov=old?.[k];const nv=gsVal(c,k,row[i]??'',ov);const on=gsVal(c,k,gsCell(ov??''),ov);if(JSON.stringify(nv)!==JSON.stringify(on)){if(nv===''){delete rec[k]}else rec[k]=nv;diff=true}});
+   if(!old&&!SCH[c].f.some(f=>rec[f[0]]!=null&&rec[f[0]]!==''))continue;
+   if(diff||!old){out.push([c,rec]);(old?chg:news)[c]=((old?chg:news)[c]||0)+1}}}
+  GS.msg='';GS.err='';GS.pending=out;
+  const parts=Object.keys(SCH).filter(c=>news[c]||chg[c]).map(c=>`${SCH[c].t}: ${chg[c]?chg[c]+' changed':''}${chg[c]&&news[c]?', ':''}${news[c]?news[c]+' new':''}`);
+  if(!out.length){toast('The sheet matches the app. Nothing to bring in.');gsShow();return}
+  openDlg(`<div class="dh"><h3 style="margin:0">Bring in edits from the sheet?</h3><button class="btn s" data-act="close">Close</button></div><div class="db"><p>${esc(parts.join(' · '))}</p><p class="note">Rows you deleted in the sheet are not deleted here; delete records in the app instead. After this, the sheet is refreshed so new rows get their Record ID.</p></div><div class="df"><button class="btn p" data-act="gsPullGo">Bring in ${out.length} ${out.length===1?'record':'records'}</button><button class="btn" data-act="close">Cancel</button></div>`)}
+ catch(e){GS.msg='';GS.err=gsErrText(e);gsShow();toast(GS.err)}}
+async function gsPullGo(){const it=GS.pending||[];GS.pending=null;closeDlg();if(!it.length)return;await bulk(it,'Bringing in');toast(`${it.length} ${it.length===1?'record':'records'} brought in from Google Sheets.`)}
+/* ---------- Google Apps Script mode: the Google Sheet itself is the database ---------- */
+const GASN=typeof google!=='undefined'&&!!google.script?.run;
+/* Phone-app mode: this page is hosted on its own web address (window.COWCALF_HOSTED) and reaches the sheet through the
+   "Cow-Calf phone link" Apps Script, protected by a secret key saved on this phone only. */
+const HOSTED=!GASN&&!!window.COWCALF_HOSTED,API_LS='cowcalf-api-v1';
+const API=HOSTED?(()=>{try{return JSON.parse(localStorage.getItem(API_LS)||'null')}catch(e){return null}})():null;
+const GAS=GASN||!!(API&&API.url&&API.key);
+const GA={url:'',title:'',loaded:0,loading:false,err:''};
+async function apiCall(url,key,fn,args,ms){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||60000);
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key,fn,args}),signal:ac.signal,redirect:'follow'});
+  const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){throw new Error(/<html/i.test(txt)?'Google sent back a web page instead of an answer. Check the address is the Web app URL of the phone link (it ends in /exec) and that it was deployed with access for Anyone.':'Unexpected answer from Google.')}
+  if(!j.ok)throw new Error(j.error||'The phone link refused the request.');return j.result}
+ catch(e){if(e.name==='AbortError')throw new Error(fn==='loadAll'?'Google did not answer within 25 seconds.':'Google did not confirm the save within 60 seconds.');if(e instanceof TypeError)throw new Error('No connection to Google ('+e.message+').');throw e}
+ finally{clearTimeout(t)}}
+function connectView(){const a=API||{};return `<div class="card" style="max-width:640px;margin:24px auto"><h2 style="margin-top:0">Connect to your Google Sheet</h2>
+ <p>This app keeps its records in your Google Sheet. Paste the two things from the setup guide. You only do this once on each phone.</p>
+ <form id="conn" class="form" style="grid-template-columns:1fr"><label class="wide"><span>Web app address (ends in /exec)</span><input id="cn-url" value="${esc(a.url||'')}" autocomplete="off" placeholder="https:\/\/script.google.com/macros/s/…/exec"></label>
+ <label class="wide"><span>Key</span><input id="cn-key" value="${esc(a.key||'')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+ <p class="warn" id="cn-err" style="margin:0"></p><div class="bar"><button class="btn p" type="submit">Connect</button>${GAS?'<button class="btn" type="button" data-act="connCancel">Cancel</button>':''}</div></form>
+ <p class="note">The key lets this phone read and change your records, so keep it to yourself. It is saved on this phone only.</p></div>`}
+async function connectGo(e){e.preventDefault();const url=$('#cn-url').value.trim(),key=$('#cn-key').value.trim(),er=$('#cn-err');
+ if(!/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[^/]+\/exec$/.test(url)){er.textContent='The address should start with https:\/\/script.google.com/macros/s/ and end in /exec.';return}
+ if(key.length<20){er.textContent='Paste the whole key.';return}er.textContent='Checking…';
+ try{const r=await apiCall(url,key,'ping',[],25000);localStorage.setItem(API_LS,JSON.stringify({url,key}));er.textContent='Connected to '+(r?.title||'your sheet')+'. Opening…';setTimeout(()=>location.replace(location.pathname),600)}
+ catch(x){er.textContent=x.message}}
+const gaTab=c=>c==='settings'?'App settings':gsTab(c);
+const GA_COLS=[...GS_COLS,'settings'];
+function gaBanner(){let el=$('#gaErr');if(!el){el=document.createElement('div');el.id='gaErr';el.setAttribute('role','alert');el.style.cssText='margin:12px auto;max-width:1100px;padding:12px 16px;border-radius:10px;background:var(--card,#fff);border:2px solid #b3261e;color:inherit;font-size:15px';const m=document.querySelector('main');if(m)m.before(el);else document.body.prepend(el)}
+ el.hidden=!GA.err;el.textContent=GA.err?'⚠ '+GA.err:''}
+function gaRun(fn,...a){if(!GASN)return apiCall(API.url,API.key,fn,a,fn==='loadAll'?25000:60000);return new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error(fn!=='loadAll'?'Google did not confirm the save within 60 seconds. Reload the app to check whether it was saved.':'Google did not answer within 25 seconds. If this browser is signed in to more than one Google account, open the app in a private (incognito) window or on your phone, signed in only to the account that owns the sheet. Otherwise open Apps Script → Executions (clock icon) to see what went wrong.')),fn==='loadAll'?25000:60000);
+ google.script.run.withSuccessHandler(r=>{clearTimeout(t);if(r==null&&fn==='loadAll')rej(new Error('Google returned nothing. Open Apps Script → Executions (clock icon) to see what went wrong.'));else res(r)}).withFailureHandler(e=>{clearTimeout(t);rej(e)})[fn](...a)})}
+function gaHead(c,recs){const keys=c==='settings'?['id',...[...new Set(recs.flatMap(r=>Object.keys(r)))].filter(k=>k!=='id'&&k!=='updated'),'updated']:gsKeys(c);return keys}
+function gaPack(c,recs){const keys=gaHead(c,recs);const numeric=keys.filter(k=>SCH[c]?.f.find(f=>f[0]===k)?.[2]==='n').map(k=>gsLabel(c,k));
+ return {keys,header:keys.map(k=>gsLabel(c,k)),numeric}}
+function gaRecs(c,V){if(!V||V.length<1)return[];const lab={};(SCH[c]?gsKeys(c):[]).forEach(k=>{lab[gsLabel(c,k).toLowerCase()]=k});if(SCH[c])SCH[c].f.forEach(f=>lab[f[1].toLowerCase()]=f[0]);lab['record id (leave blank for new rows)']='id';lab['last changed']='updated';
+ const hk=V[0].map(h=>{h=String(h).trim();return lab[h.toLowerCase()]||h||null});const out=[];
+ for(const row of V.slice(1)){const r={};hk.forEach((k,i)=>{if(!k)return;let v=row[i];if(v==null||v==='')return;if(k==='id'||k==='updated'){r[k]=String(v).trim();return}
+  if(SCH[c])v=gsVal(c,k,v,undefined);else{v=String(v);if(/^[\[{]/.test(v)){try{v=JSON.parse(v)}catch(e){}}else if(v==='TRUE'||v==='FALSE')v=v==='TRUE';else if(/^'[=+\-@]/.test(v))v=v.slice(1)}
+  if(v!==''&&v!=null)r[k]=v});if(r.id)out.push(r)}return out}
+async function gaLoad(quiet){if(GA.loading)return;GA.loading=true;if(!quiet)$('#mode').textContent='Loading from your Google Sheet…';else setMode();
+ try{const res=await gaRun('loadAll',GA_COLS.map(gaTab));GA.url=res.url||'';GA.title=res.title||'';GA_COLS.forEach(c=>{S[c]=gaRecs(c,res.tabs[gaTab(c)])});gaReapply();gaPersist();GA.loaded=Date.now();GA.err=''}
+ catch(e){GA.err=(GA_COLS.some(c=>S[c].length)?'Showing the copy saved on this phone — your Google Sheet could not be reached just now. New entries are kept on the phone and sent when it can be reached. Details: ':'Could not read the Google Sheet: ')+(e?.message||e)}
+ GA.loading=false;setMode();gaBanner();if(!document.querySelector('dialog[open]'))render()}
+async function gaUpsert(c,recs){if(!recs.length)return;const p=gaPack(c,S[c].length?S[c]:recs);const rows=recs.map(r=>p.keys.map(k=>gsCell(r[k])));
+ for(let i=0;i<rows.length;i+=400)await gaRun('upsert',gaTab(c),p.header,rows.slice(i,i+400),p.numeric)}
+async function gaRemove(c,ids){if(!ids.length)return;await gaRun('removeIds',gaTab(c),ids)}
+/* Save instantly: changes go on screen and into a send queue kept on this device, then out to the sheet in the background. */
+const GA_OB='cowcalf-outbox-v1',GA_CACHE='cowcalf-cache-v1';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+GA.outbox=GAS?(lsGet(GA_OB)||[]):[];GA.sending=false;GA.retry=0;GA.timer=0;GA.cacheT=0;GA.sendErr='';
+function gaPersist(){lsSet(GA_OB,GA.outbox);clearTimeout(GA.cacheT);GA.cacheT=setTimeout(()=>{const o={};GA_COLS.forEach(c=>o[c]=S[c]);lsSet(GA_CACHE,{at:Date.now(),S:o})},400)}
+function gaQueue(items){items.forEach(x=>GA.outbox.push(JSON.parse(JSON.stringify(x))));gaPersist();setMode();clearTimeout(GA.timer);GA.timer=setTimeout(gaSend,300)}
+function gaReapply(){for(const x of GA.outbox){const L=S[x.c];if(!L)continue;if(x.op==='up'){const i=L.findIndex(r=>r.id===x.r.id);if(i>=0)L[i]=x.r;else L.push(x.r)}else S[x.c]=L.filter(r=>r.id!==x.id)}}
+async function gaSend(){if(GA.sending||!GA.outbox.length)return;GA.sending=true;setMode();
+ const batch=GA.outbox.slice(0,400);let n=0;
+ try{while(n<batch.length){const f=batch[n];let j=n;while(j<batch.length&&batch[j].op===f.op&&batch[j].c===f.c)j++;const run=batch.slice(n,j);
+   if(f.op==='up'){const last={};run.forEach(x=>last[x.r.id]=x.r);await gaUpsert(f.c,Object.values(last))}else await gaRemove(f.c,run.map(x=>x.id));
+   n=j;GA.outbox.splice(0,run.length);lsSet(GA_OB,GA.outbox)}
+  GA.retry=0;GA.sendErr=''}
+ catch(e){GA.sendErr=String(e?.message||e);GA.retry=Math.min(GA.retry+1,6);clearTimeout(GA.timer);GA.timer=setTimeout(gaSend,[5,10,20,30,60,120][GA.retry-1]*1000)}
+ GA.sending=false;setMode();if(GA.outbox.length&&!GA.sendErr){clearTimeout(GA.timer);GA.timer=setTimeout(gaSend,50)}}
+function gaStatus(){const n=GA.outbox.length;if(GA.err&&!GA.loaded&&!n)return 'Google Sheet not reachable';if(!n)return GA.loading?'Checking your Google Sheet…':'Saved to your Google Sheet';
+ return GA.sendErr?(navigator.onLine===false?`No signal · ${n} change${n>1?'s':''} saved on this phone`:`${n} change${n>1?'s':''} waiting to send · will retry`):`Sending ${n} change${n>1?'s':''}…`}
+if(GAS){addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(GA.outbox.length){GA.retry=0;gaSend()}if(Date.now()-GA.loaded>30000&&!document.querySelector('dialog[open]'))gaLoad(1)});
+ addEventListener('online',()=>{GA.retry=0;gaSend()})}
+async function gsUnlink(){const cfg=gsCfg();if(!cfg)return;GS.dirty.clear();GS.err='';GS.when='';await remove('settings','gsheet');toast('The app no longer copies to that sheet. The sheet itself is untouched.')}
+
+/* ---------- derived ---------- */
+const isF=a=>a&&(a.sex==='Female'||FEMALE.includes(a.type));
+const isCalfClass=a=>['Heifer calf','Bull calf','Steer','Feeder'].includes(a?.type);
+const expCalv=b=>{if(b.checkDate&&num(b.fetalAge)!=null)return addDays(b.checkDate,283-num(b.fetalAge));return addDays(b.date,283)};
+const wdEnd=h=>num(h.withdrawal)?addDays(h.date,num(h.withdrawal)):'';
+const healthTags=h=>String(h.tag||'').split(',').map(s=>s.trim()).filter(Boolean);
+const lastW=tag=>S.weights.filter(w=>w.tag===tag).sort((a,b)=>a.date<b.date?1:-1)[0];
+function adj205(tag){const a=A.get(tag),c=S.calving.find(x=>x.calf===tag);const w=S.weights.filter(x=>x.tag===tag&&x.kind==='Weaning').sort((x,y)=>x.date<y.date?1:-1)[0];
+ if(!w)return null;const dob=a?.dob||c?.date;const age=diff(dob,w.date);if(age==null||age<160||age>250)return {ww:num(w.weight),age,adj:null};
+ const male=c?.sex?calfKind(c)!=='Heifer calf':a?.sex==='Male';const bw=num(c?.bw)??(male?75:70);const dam=A.get(c?.dam||a?.dam);
+ const da=dam?.dob?Math.floor(diff(dam.dob,dob)/365.25):5;const adjT=male?{2:60,3:40,4:20}:{2:54,3:36,4:18};const add=da>=11?(male?20:18):(adjT[da]||0);
+ return {ww:num(w.weight),age,adj:(num(w.weight)-bw)/age*205+bw+add}}
+function latestBreed(tag){return S.breeding.filter(b=>b.cow===tag).sort((a,b)=>a.date<b.date?1:-1)[0]}
+
+/* ---------- UI state ---------- */
+const VIEWS=[['dashboard','Dashboard'],['herd','Herd'],['breeding','Breeding'],['calving','Calving'],['health','Health'],['weights','Weights'],['pastures','Pastures'],['feed','Feed'],['finance','Finances'],['tasks','Tasks'],['reports','Reports'],['data','Data']];
+const UI={q:{},yr:{},sort:{},herd:{status:'Active',type:'',pasture:''},sel:new Set(),season:null,ryr:null};
+const view=()=>{const h=location.hash.slice(1);return h==='more'||VIEWS.some(v=>v[0]===h)?h:'dashboard'};
+const PRIMARY=['dashboard','herd','calving','health'];
+const NAVICON={dashboard:'⌂',herd:'🐄',calving:'🍼',health:'💉',more:'☰'};
+function navHtml(v){return VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''} ${PRIMARY.includes(k)?'p':'x'}"><span class="ni" aria-hidden="true">${NAVICON[k]||''}</span>${k==='dashboard'?'<span class="lw">Dashboard</span><span class="ls">Home</span>':l}</a>`).join('')+`<a href="#more" class="more ${v==='more'||!PRIMARY.includes(v)?'on':''}"><span class="ni" aria-hidden="true">☰</span>More</a>`}
+function moreView(){const x=VIEWS.filter(([k])=>!PRIMARY.includes(k));return `<div class="head"><div><h2>More</h2><p>Everything else in your records.</p></div></div><div class="moregrid">${x.map(([k,l])=>`<a class="btn" href="#${k}">${l}</a>`).join('')}</div>`}
+const QUICK=[['calving','New calf'],['health','Treat / vaccinate'],['weights','Weigh'],['breeding','Breed / preg check'],['animals','Add animal'],['tasks','Task']];
+function quickDlg(){openDlg(`<div class="dh"><h3 style="margin:0">Quick entry</h3><button class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db"><div class="quick">${QUICK.map(([c,l])=>`<button class="btn" data-add="${c}">${l}</button>`).join('')}</div></div>`)}
+const chip=(t,m)=>{if(!t)return '<span class="muted">—</span>';const a=A.get(t);return a?`<button class="tag${a.sex==='Male'?' m':''}${a.status!=='Active'?' x':''}" data-tag="${esc(t)}" title="Open ${esc(t)}">${esc(t)}</button>`:`<span class="pill">${esc(t)}</span>`};
+const chips=s=>healthTags({tag:s}).map(t=>chip(t)).join(' ');
+const statusPill=s=>`<span class="pill ${s==='Active'?'ok':s==='Died'?'w':''}">${esc(s||'—')}</span>`;
+
+/* ---------- table columns ---------- */
+const COLS={
+ animals:[{h:'Tag',v:r=>r.tag,d:r=>chip(r.tag)},{h:'Name',v:r=>r.name},{h:'Class',v:r=>r.type},{h:'Breed',v:r=>r.breed},{h:'Age',v:r=>r.dob?-(pd(r.dob)):null,d:r=>ageTxt(r.dob),r:1},{h:'Dam',v:r=>r.dam,d:r=>r.dam?chip(r.dam):'—'},{h:'Sire',v:r=>r.sire,d:r=>r.sire?chip(r.sire):'—'},{h:'Pasture',v:r=>r.pasture,d:r=>r.pasture?`${esc(r.pasture)}${r.pastureDate?`<br><small class="muted">since ${dshort(r.pastureDate)}</small>`:''}`:'—'},{h:'Last weight',v:r=>num(lastW(r.tag)?.weight),d:r=>{const w=lastW(r.tag);return w?nf(num(w.weight))+' lb':'—'},r:1},{h:'Status',v:r=>r.status,d:r=>statusPill(r.status)+calfNote(r)},{h:'Notes',v:r=>r.notes,d:r=>r.notes?`<span class="hnote" title="${esc(r.notes)}">${esc(r.notes)}</span>`:'—'}],
+ breeding:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Cow',v:r=>r.cow,d:r=>chip(r.cow)},{h:'Method',v:r=>r.method},{h:'Sire / semen',v:r=>r.sire,d:r=>chip(r.sire)},{h:'Checked',v:r=>r.checkDate,d:r=>r.checkDate?dshort(r.checkDate):'—'},{h:'Result',v:r=>r.result,d:r=>`<span class="pill ${r.result==='Bred'?'ok':r.result==='Open'?'w':''}">${esc(r.result)}</span>`},{h:'Fetal age',v:r=>num(r.fetalAge),d:r=>r.fetalAge?nf(num(r.fetalAge))+' d':'—',r:1},{h:'Due to calve',v:r=>r.result==='Open'?'':expCalv(r),d:r=>r.result==='Open'?'—':(r.result==='Bred'?'':'~')+dshort(expCalv(r))}],
+ calving:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Dam',v:r=>r.dam,d:r=>chip(r.dam)},{h:'Calf',v:r=>r.calf,d:r=>chip(r.calf)},{h:'Calf',v:r=>calfKind(r)},{h:'Birth wt',v:r=>num(r.bw),d:r=>r.bw?nf(num(r.bw))+' lb':'—',r:1},{h:'Ease',v:r=>easeN(r.ease),d:r=>`<span class="${easeN(r.ease)>1?'warn':''}">${esc(easeN(r.ease)||'—')}</span>`,r:1},{h:'Sire',v:r=>r.sire,d:r=>chip(r.sire)},{h:'Outcome',v:r=>r.outcome,d:r=>`<span class="${r.outcome!=='Alive'?'warn':''}">${esc(r.outcome)}</span>`}],
+ health:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animals',v:r=>r.tag,d:r=>{const t=healthTags(r);return t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3} more</span>`:chips(r.tag)}},{h:'Type',v:r=>r.kind},{h:'Product',v:r=>r.product},{h:'Dose',v:r=>r.dose,d:r=>esc([r.dose,r.route].filter(Boolean).join(' '))},{h:'Withdrawal ends',v:r=>wdEnd(r),d:r=>{const e=wdEnd(r);return e?`<span class="${e>=today()?'warn':''}">${dshort(e)}</span>`:'—'}},{h:'Reason',v:r=>r.reason}],
+ weights:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animal',v:r=>r.tag,d:r=>chip(r.tag)},{h:'Kind',v:r=>r.kind},{h:'Weight',v:r=>num(r.weight),d:r=>nf(num(r.weight))+' lb',r:1},{h:'BCS',v:r=>num(r.bcs),r:1},{h:'ADG',v:r=>adg(r),d:r=>{const g=adg(r);return g==null?'—':nf(g,2)+' lb/d'},r:1},{h:'Adj. 205-d',v:r=>r.kind==='Weaning'?adj205(r.tag)?.adj:null,d:r=>{if(r.kind!=='Weaning')return '';const x=adj205(r.tag);return x?.adj?nf(x.adj)+' lb':'—'},r:1}],
+ grazing:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Pasture',v:r=>r.pasture},{h:'Action',v:r=>r.action},{h:'Head',v:r=>num(r.head),r:1},{h:'Animals',v:r=>r.tags,d:r=>{const t=healthTags({tag:r.tags});return t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3}</span>`:chips(r.tags)}},{h:'Group / notes',v:r=>r.group,d:r=>esc([r.group,r.notes].filter(Boolean).join(' · '))}],
+ feed:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Item',v:r=>r.item},{h:'Kind',v:r=>r.kind},{h:'In / out',v:r=>r.dir,d:r=>`<span class="pill ${r.dir==='Purchased'?'ok':''}">${r.dir==='Purchased'?'Purchased':'Fed'}</span>`},{h:'Quantity',v:r=>num(r.qty),d:r=>nf(num(r.qty),1)+' '+esc(r.unit||''),r:1},{h:'Cost',v:r=>num(r.cost),d:r=>r.cost?money(num(r.cost)):'—',r:1},{h:'Supplier',v:r=>r.supplier}],
+ finance:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Type',v:r=>r.type,d:r=>`<span class="pill ${r.type==='Income'?'ok':''}">${esc(r.type)}</span>`},{h:'Category',v:r=>r.category},{h:'Animal',v:r=>r.tag,d:r=>r.tag?chip(r.tag):''},{h:'Description',v:r=>r.desc},{h:'Amount',v:r=>(r.type==='Income'?1:-1)*num(r.amount),d:r=>`<span class="${r.type==='Income'?'ok':''}">${money((r.type==='Income'?1:-1)*num(r.amount))}</span>`,r:1}],
+ tasks:[{h:'Done',v:r=>r.done,d:r=>`<input type="checkbox" data-done="${esc(r.id)}" ${r.done==='Yes'?'checked':''} aria-label="Mark done">`},{h:'Due',v:r=>r.due,d:r=>`<span class="${r.done!=='Yes'&&r.due<today()?'warn':''}">${dshort(r.due)}</span>`},{h:'Task',v:r=>r.title,d:r=>`<span style="${r.done==='Yes'?'text-decoration:line-through;opacity:.6':''}">${esc(r.title)}</span>`},{h:'Animal',v:r=>r.tag,d:r=>r.tag?chip(r.tag):''},{h:'Notes',v:r=>r.notes}]
+};
+function adg(r){const prev=S.weights.filter(w=>w.tag===r.tag&&w.date<r.date).sort((a,b)=>a.date<b.date?1:-1)[0];
+ if(prev){const d=diff(prev.date,r.date);return d>0?(num(r.weight)-num(prev.weight))/d:null}
+ const c=S.calving.find(x=>x.calf===r.tag);const dob=A.get(r.tag)?.dob||c?.date;const d=diff(dob,r.date);
+ return c&&num(c.bw)&&d>0?(num(r.weight)-num(c.bw))/d:null}
+const DATEKEY={breeding:'date',calving:'date',health:'date',weights:'date',grazing:'date',feed:'date',finance:'date',tasks:'due'};
+
+function table(col,rows,opts={}){const cols=COLS[col];const st=UI.sort[col]||{i:opts.si??0,d:opts.sd??-1};
+ rows=[...rows].sort((a,b)=>{const x=cols[st.i].v(a),y=cols[st.i].v(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true}):x>y?1:x<y?-1:0)*st.d});
+ if(!rows.length)return `<div class="empty">${opts.empty||'No records yet.'}</div>`;
+ return `<div class="scroll"><table class="${opts.stack===false?'':'stack'}"><thead><tr>${opts.check?`<th><input type="checkbox" data-pickall aria-label="Select all shown" ${rows.length&&rows.every(r=>UI.sel.has(r.id))?'checked':''}></th>`:''}${cols.map((c,i)=>`<th class="${c.r?'r':''}" data-sort="${col}:${i}">${c.h}${st.i===i?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${opts.check?`<td><input type="checkbox" data-pick="${esc(r.id)}" ${UI.sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.tag)}"></td>`:''}${cols.map(c=>`<td class="${c.r?'r':''}">${c.d?c.d(r):esc(c.v(r)??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+const match=(r,q)=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase());
+const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])).filter(Boolean))].sort((a,b)=>b-a)};
+
+/* ---------- views ---------- */
+function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
+ return `<div class="head"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
+ <div class="bar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
+ ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
+function fillList(col){const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
+ $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records'}
+
+function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
+ return `<div class="head"><div><h2>Herd inventory</h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
+ <div class="bar"><input type="search" id="q-animals" placeholder="Search tag, name, breed, EID…" value="${esc(UI.q.animals||'')}" aria-label="Search herd">
+ <select id="hf-status" aria-label="Status"><option value="">All statuses</option><optgroup label="Status">${['Active','Sold','Died','Culled','Reference (not in herd)'].map(s=>`<option ${h.status===s?'selected':''}>${s}</option>`).join('')}</optgroup><optgroup label="Cows &amp; heifers (active)">${[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']].map(([v,l])=>`<option value="${v}" ${h.status===v?'selected':''}>${l}</option>`).join('')}</optgroup></select>
+ <select id="hf-type" aria-label="Class"><option value="">All classes</option>${TYPES.map(s=>`<option ${h.type===s?'selected':''}>${s}</option>`).join('')}</select>
+ <select id="hf-pasture" aria-label="Pasture"><option value="">All pastures</option>${pastureNames().length?`<optgroup label="Only one pasture">${pastureNames().map(s=>`<option value="${esc(s)}" ${h.pasture===s?'selected':''}>${esc(s)}</option>`).join('')}</optgroup><optgroup label="All but one pasture">${pastureNames().map(s=>`<option value="!${esc(s)}" ${h.pasture==='!'+s?'selected':''}>All except ${esc(s)}</option>`).join('')}</optgroup>`:''}</select><button class="btn s" data-act="selAll">Select all shown</button><span class="muted" id="n-animals"></span></div>
+ <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
+/* pasture filter: '' = all, 'Name' = only that pasture, '!Name' = every animal not in that pasture */
+const pasOk=(a,p)=>!p||(p[0]==='!'?(a.pasture||'')!==p.slice(1):a.pasture===p);
+/* status filter: a status name, or '@calved' (calved this calendar year) / '@tocalve' (pregnancy-checked bred, no calf since that breeding) */
+const calvedYr=(tag,Y)=>S.calving.some(c=>c.dam===tag&&yr(c.date)===Y);
+const dueRec=tag=>S.breeding.filter(b=>b.cow===tag&&b.result==='Bred'&&!S.calving.some(c=>c.dam===tag&&c.date>b.date)).sort((a,b)=>expCalv(a)<expCalv(b)?-1:1)[0];
+function calfNote(a){const s=UI.herd.status;if(s==='@tocalve'){const b=dueRec(a.tag);return b?`<br><small class="muted">due ${dshort(expCalv(b))}</small>`:''}
+ if(s==='@calved'){const c=S.calving.filter(c=>c.dam===a.tag&&yr(c.date)===new Date().getFullYear()).sort((x,y)=>x.date<y.date?1:-1)[0];return c?`<br><small class="muted">calved ${dshort(c.date)}</small>`:''}return ''}
+function statOk(a,s){if(!s)return true;if(s[0]!=='@')return a.status===s;if(a.status!=='Active'||!isF(a)||isCalfClass(a))return false;
+ return s==='@calved'?calvedYr(a.tag,new Date().getFullYear()):!!dueRec(a.tag)}
+function selSync(){const bx=[...document.querySelectorAll('[data-pick]')];const all=document.querySelector('[data-pickall]');
+ if(all){const n=bx.filter(b=>b.checked).length;all.checked=bx.length>0&&n===bx.length;all.indeterminate=n>0&&n<bx.length}
+ $('#selbar')?.classList.toggle('on',UI.sel.size>0);if($('#selN'))$('#selN').textContent=UI.sel.size+' selected'}
+function selAllShown(on){document.querySelectorAll('[data-pick]').forEach(b=>{b.checked=on;on?UI.sel.add(b.dataset.pick):UI.sel.delete(b.dataset.pick)});selSync();if(on)toast(UI.sel.size+' selected.')}
+function fillHerd(){const h=UI.herd,q=UI.q.animals;const rows=S.animals.filter(a=>statOk(a,h.status)&&(!h.type||a.type===h.type)&&pasOk(a,h.pasture)&&match(a,q));
+ $('#tb').innerHTML=table('animals',rows,{check:1,si:0,sd:1,empty:S.animals.length?'No animals match these filters.':'No animals yet. Add one, or load the sample herd from Data to look around.'});$('#n-animals').textContent=rows.length+' shown'}
+
+function dashboard(){const t=today(),Y=new Date().getFullYear();const act=S.animals.filter(a=>a.status==='Active');
+ const cows=act.filter(a=>['Cow','Bred heifer'].includes(a.type));
+ const nextY=S.breeding.some(b=>yr(expCalv(b))>Y)?Y+1:Y;const ss=season(nextY);const last=season(UI.season||lastSeason());
+ const fin=S.finance.filter(f=>yr(f.date)===Y);const net=sum(fin.filter(f=>f.type==='Income').map(f=>f.amount))-sum(fin.filter(f=>f.type!=='Income').map(f=>f.amount));
+ const k=[[nf(act.length),'Active head',`${cows.length} cows & bred heifers`],[pct(ss.preg,ss.checked),`Pregnant for ${nextY}`,`${ss.preg} bred · ${ss.open} open · ${ss.pending} unchecked`],[pct(last.calved,last.exposed||last.calved),`Calved in ${last.Y}`,`${last.calves} calves · ${pct(last.assisted,last.calves)} assisted`],[last.adj?nf(last.adj)+' lb':'—',`Avg adj. 205-day (${last.Y})`,last.weaned?`${last.weaned} weaned · ${nf(last.ww)} lb actual`:'Not weighed yet'],[money(net),`Net ${Y} to date`,`${money(sum(fin.filter(f=>f.type==='Income').map(f=>f.amount)))} in`]];
+ const al=alerts();
+ return `<div class="head"><div><h2>${esc(farmName())} — ${dshort(t)}</h2><p>${S.animals.length?'What needs doing, and how the herd is performing.':'Start by adding animals in Herd, or load the sample herd from Data to see a full year of records.'}</p></div><div class="bar" style="margin:0"><button class="btn" data-add="calving">+ Calving</button><button class="btn" data-add="health">+ Health</button><button class="btn p" data-add="animals">+ Animal</button></div></div>
+ <div class="kpis">${k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span><small>${x[2]}</small></div>`).join('')}</div>
+ <div class="grid g2"><div class="card"><div class="head" style="margin:0 0 6px"><h3 style="margin:0">Calving season by week</h3><select id="season" style="width:auto" aria-label="Calving season">${seasons().map(y=>`<option ${y==last.Y?'selected':''}>${y}</option>`).join('')}</select></div>
+ <p class="note" style="margin:0">Born unassisted, assisted, or lost — and expected due dates still ahead. ${last.periods?`First 21 days: <b>${pct(last.periods[0],last.calves)}</b> of calves.`:''}</p><div class="fig" id="cfig"><svg id="csvg" role="img" aria-label="Calvings per week"></svg></div></div>
+ <div class="card"><h3>Needs attention</h3>${al||'<p class="muted">Nothing due. Calvings, withdrawals, preg checks, weaning weights and tasks show up here.</p>'}</div></div>`}
+function alerts(){const t=today(),out=[];const L=(h,items)=>{if(items.length)out.push(`<h4>${h} (${items.length})</h4><ul class="alerts">${items.slice(0,8).join('')}${items.length>8?`<li class="muted">…and ${items.length-8} more</li>`:''}</ul>`)};
+ L('Tasks due',S.tasks.filter(x=>x.done!=='Yes'&&diff(t,x.due)<=7).sort((a,b)=>a.due>b.due?1:-1).map(x=>`<li><input type="checkbox" data-done="${esc(x.id)}" aria-label="Mark done"><span class="${x.due<t?'warn':''}">${dshort(x.due)}</span> ${esc(x.title)} ${x.tag?chip(x.tag):''}</li>`));
+ L('Due to calve in 30 days',S.breeding.filter(b=>{if(b.result==='Open'||A.get(b.cow)?.status!=='Active')return false;const e=expCalv(b),d=diff(t,e);return d>=-20&&d<=30&&!S.calving.some(c=>c.dam===b.cow&&c.date>b.date)}).sort((a,b)=>expCalv(a)>expCalv(b)?1:-1).map(b=>{const d=diff(t,expCalv(b));return `<li>${chip(b.cow)} due ${dshort(expCalv(b))} <span class="${d<0?'warn':'muted'}">${d<0?-d+' days overdue':'in '+d+' days'}</span></li>`}));
+ const wd={};S.health.forEach(h=>{const e=wdEnd(h);if(e&&e>=t)healthTags(h).forEach(g=>{if(A.get(g)?.status!=='Sold'&&(!wd[g]||wd[g].e<e))wd[g]={e,p:h.product||h.kind}})});
+ const wg={};Object.entries(wd).forEach(([g,x])=>{(wg[x.p+'|'+x.e]=wg[x.p+'|'+x.e]||{...x,t:[]}).t.push(g)});
+ L('In meat withdrawal — do not sell',Object.values(wg).sort((a,b)=>a.e>b.e?1:-1).map(x=>`<li><b>${esc(x.p)}</b> <span class="muted">clears ${dshort(x.e)} · ${x.t.length} head</span> ${x.t.slice(0,6).map(g=>chip(g)).join(' ')}${x.t.length>6?` <span class="pill">+${x.t.length-6}</span>`:''}</li>`));
+ L('Bulls out with cows',S.exposures.filter(x=>!x.dateOut).sort((a,b)=>a.dateIn>b.dateIn?1:-1).map(x=>`<li>${chip(x.bull)} in <b>${esc(x.pasture)}</b> <span class="muted">since ${dshort(x.dateIn)} · ${diff(x.dateIn,t)} days · ${new Set(S.breeding.filter(b=>b.exposureId===x.id).map(b=>b.cow)).size} females</span> <button class="btn s" data-act="pull" data-id="${esc(x.id)}">Pull bull</button></li>`));
+ L('Ready for preg check',S.breeding.filter(b=>{const ex=b.exposureId&&S.exposures.find(x=>x.id===b.exposureId);return !(ex&&!ex.dateOut)}).filter(b=>(b.result||'Pending')==='Pending'&&diff(b.exposureEnd||b.date,t)>=35&&A.get(b.cow)?.status==='Active').map(b=>`<li>${chip(b.cow)} ${esc(b.method)} ${dshort(b.date)} <span class="muted">${diff(b.date,t)} days</span></li>`));
+ L('Calves needing a weaning weight',S.animals.filter(a=>a.status==='Active'&&isCalfClass(a)&&a.dob&&diff(a.dob,t)>=160&&diff(a.dob,t)<=250&&!S.weights.some(w=>w.tag===a.tag&&w.kind==='Weaning')).map(a=>`<li>${chip(a.tag)} <span class="muted">${diff(a.dob,t)} days old</span></li>`));
+ L('Open females still in the herd',S.animals.filter(a=>a.status==='Active'&&['Cow','Bred heifer','Replacement heifer'].includes(a.type)&&latestBreed(a.tag)?.result==='Open').map(a=>`<li>${chip(a.tag)} <span class="muted">open at ${dshort(latestBreed(a.tag).checkDate||latestBreed(a.tag).date)}</span></li>`));
+ return out.join('')}
+const seasons=()=>{const s=new Set([...S.calving.map(c=>yr(c.date)),...S.breeding.filter(b=>b.result!=='Open').map(b=>yr(expCalv(b)))].filter(Boolean));if(!s.size)s.add(new Date().getFullYear());return [...s].sort((a,b)=>b-a)};
+const lastSeason=()=>Math.max(...S.calving.map(c=>yr(c.date)).filter(Boolean),0)||new Date().getFullYear();
+function season(Y){Y=+Y;const calv=S.calving.filter(c=>yr(c.date)===Y);const br=S.breeding.filter(b=>yr(expCalv(b))===Y||(b.result==='Open'&&yr(addDays(b.date,283))===Y));
+ const cows=[...new Set(br.map(b=>b.cow))];const st=c=>{const r=br.filter(b=>b.cow===c).map(b=>b.result||'Pending');return r.includes('Bred')?'Bred':r.includes('Pending')?'Pending':'Open'};
+ const preg=cows.filter(c=>st(c)==='Bred').length,open=cows.filter(c=>st(c)==='Open').length;const dams=new Set(calv.map(c=>c.dam));
+ const exposed=Math.max(cows.length,0);const alive=calv.filter(c=>c.outcome==='Alive'&&A.get(c.calf)?.status!=='Died');
+ const first=calv.map(c=>c.date).sort()[0];const periods=first?[0,0,0,0]:null;if(first)calv.forEach(c=>{periods[Math.min(3,Math.floor(diff(first,c.date)/21))]++});
+ const wn=calv.map(c=>c.calf&&adj205(c.calf)).filter(Boolean);const ww=wn.map(x=>x.ww);
+ return {Y,calv,exposed,preg,open,pending:cows.length-preg-open,checked:preg+open,calved:dams.size,calves:calv.length,alive:alive.length,lost:calv.length-alive.length,assisted:calv.filter(c=>easeN(c.ease)>1).length,bw:avg(calv.map(c=>num(c.bw))),periods,weaned:wn.length,ww:avg(ww),adj:avg(wn.map(x=>x.adj)),lbs:sum(ww),first}}
+function drawChart(){const s=$('#csvg');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;const Y=+($('#season')?.value||lastSeason());const t=today();
+ const born=S.calving.filter(c=>yr(c.date)===Y);const exp=S.breeding.filter(b=>b.result!=='Open'&&yr(expCalv(b))===Y&&expCalv(b)>=t&&!S.calving.some(c=>c.dam===b.cow&&c.date>b.date)).map(b=>expCalv(b));
+ const all=[...born.map(c=>c.date),...exp].sort();if(!all.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="15">No calvings recorded for ${Y}</text>`;return}
+ const d0=pd(all[0]);d0.setDate(d0.getDate()-d0.getDay());const start=fd(d0);const nW=Math.max(6,Math.floor(diff(start,all[all.length-1])/7)+1);
+ const wk=Array.from({length:nW},()=>({u:0,a:0,l:0,e:0}));born.forEach(c=>{const w=wk[Math.floor(diff(start,c.date)/7)];if(c.outcome!=='Alive')w.l++;else if(easeN(c.ease)>1)w.a++;else w.u++});exp.forEach(e=>wk[Math.floor(diff(start,e)/7)].e++);
+ const mx=Math.max(...wk.map(w=>w.u+w.a+w.l+w.e),1);const L=30,B=40,T=28,cw=(W-L-8)/nW,ch=H-B-T;const yv=v=>T+ch-v/mx*ch;const narrow=W<520;
+ const step=mx<=5?1:Math.ceil(mx/4);let g='';for(let v=0;v<=mx;v+=step)g+=`<line x1="${L}" x2="${W-8}" y1="${yv(v)}" y2="${yv(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${yv(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${v}</text>`;
+ const red='var(--red)',warn='var(--warn)';
+ wk.forEach((w,i)=>{const x=L+i*cw+cw*.12,bw=cw*.76;let y0=T+ch;[[w.u,red,1],[w.a,'#f4c430',1],[w.l,warn,.55]].forEach(([n,c,o])=>{if(!n)return;const h=n/mx*ch;y0-=h;g+=`<rect class="b" x="${x}" y="${y0}" width="${bw}" height="${h}" style="fill:${c}" opacity="${o}" rx="2"/>`});
+  if(w.e){const h=w.e/mx*ch;g+=`<rect x="${x+1}" y="${y0-h+1}" width="${bw-2}" height="${Math.max(h-2,1)}" style="fill:none;stroke:${red}" stroke-dasharray="4 3" stroke-width="1.5" rx="2"/>`}
+  const every=Math.ceil(nW/(narrow?5:10));if(i%every===0){const d=pd(addDays(start,i*7));g+=`<text x="${x+bw/2}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`}});
+ const lg=[['Unassisted',red,1],['Assisted','#f4c430',1],['Lost',warn,.55],['Expected','none',1]];let lx=L;g+=lg.map(([n,c,o])=>{const s1=`<rect x="${lx}" y="6" width="12" height="12" rx="2" style="fill:${c}${c==='none'?';stroke:'+red:''}" opacity="${o}" ${c==='none'?'stroke-dasharray="3 2"':''}/><text x="${lx+17}" y="16" font-size="13" fill="currentColor">${n}</text>`;lx+=n.length*7+34;return s1}).join('');
+ s.innerHTML=g}
+const ro=new ResizeObserver(()=>drawChart());
+
+function animalDetail(tag){const a=A.get(tag);if(!a)return;const t=today();
+ const calv=S.calving.filter(c=>c.dam===tag).sort((x,y)=>x.date<y.date?1:-1);const br=S.breeding.filter(b=>b.cow===tag).sort((x,y)=>x.date<y.date?1:-1);
+ const hl=S.health.filter(h=>healthTags(h).includes(tag)).sort((x,y)=>x.date<y.date?1:-1);const ws=S.weights.filter(w=>w.tag===tag).sort((x,y)=>x.date<y.date?1:-1);
+ const kids=S.animals.filter(x=>x.dam===tag||x.sire===tag);const myCalving=S.calving.find(c=>c.calf===tag);const a2=adj205(tag);
+ const wd=hl.map(wdEnd).filter(e=>e&&e>=t).sort().pop();const lb=br[0];
+ const facts=[['Class',a.type],FEMALE.includes(a.type)||['Bull','Bull calf','Steer'].includes(a.type)?null:['Sex',a.sex],['Status',a.status],['Age',ageTxt(a.dob)],['Born',a.dob?dshort(a.dob):'—'],['Breed',a.breed],['Color',a.color],['EID',a.eid],['Pasture',a.pasture],['Origin',a.origin],['Last weight',ws[0]?nf(num(ws[0].weight))+' lb':'—'],['Birth weight',myCalving?.bw?myCalving.bw+' lb':'—'],['Adj. 205-day',a2?.adj?nf(a2.adj)+' lb':'—'],['Breeding status',lb?`${lb.result||'Pending'}${lb.result!=='Open'?' · due '+dshort(expCalv(lb)):''}`:'—'],a.purchasePrice?['Purchased',`${dshort(a.purchaseDate)} · ${money(num(a.purchasePrice))}`]:null,a.disposalDate?['Left herd',`${dshort(a.disposalDate)}${a.disposalPrice?' · '+money(num(a.disposalPrice)):''} ${a.disposalReason||''}`]:null].filter(Boolean);
+ const mini=(col,rows,flds)=>rows.length?`<div class="scroll"><table><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${flds.map(f=>`<td>${f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">None recorded.</p>';
+ const sec=(h,col,def,body)=>`<div class="sec"><h3>${h}<button class="btn s" data-addfor="${col}" data-def='${esc(JSON.stringify(def))}'>+ Add</button></h3>${body}</div>`;
+ openDlg(`<div class="dh"><div style="display:flex;gap:16px;align-items:center"><span class="tag big ${a.sex==='Male'?'m':''}" style="cursor:default">${esc(a.tag)}</span><div><h2 style="font-size:30px">${esc(a.name||a.type)}</h2><span class="muted">Dam ${a.dam?chip(a.dam):'—'} · Sire ${a.sire?chip(a.sire):'—'}</span></div></div><button class="btn s" data-act="close" aria-label="Close">✕</button></div>
+ <div class="db">${wd?`<p class="warn"><b>In meat withdrawal until ${dshort(wd)}.</b> Do not sell for slaughter before then.</p>`:''}<div class="facts">${facts.map(([k,v])=>`<div><span>${k}</span>${esc(v||'—')}</div>`).join('')}</div>${a.notes?`<p>${esc(a.notes)}</p>`:''}
+ ${isF(a)&&!isCalfClass(a)?sec(`Calving history (${calv.length})`,'calving',{dam:tag},mini('calving',calv,[r=>dshort(r.date),r=>chip(r.calf),r=>esc(calfKind(r)),r=>r.bw?esc(r.bw)+' lb':'—',r=>'Ease '+esc(easeN(r.ease)||'—'),r=>{const x=r.calf&&adj205(r.calf);return x?.adj?'Adj 205: '+nf(x.adj)+' lb':''},r=>esc(r.outcome)]))+sec('Breeding & preg checks','breeding',{cow:tag,date:t,result:'Pending',method:'AI'},mini('breeding',br,[r=>dshort(r.date),r=>esc(r.method),r=>chip(r.sire),r=>esc(r.result||'Pending'),r=>r.result!=='Open'?'Due '+dshort(expCalv(r)):'']))
+  :kids.length?sec(`Offspring (${kids.length})`,'animals',{sire:tag},`<p>${kids.map(k=>chip(k.tag)).join(' ')}</p>`):''}
+ ${a.type==='Bull'?(()=>{const ex=S.exposures.filter(x=>x.bull===tag).sort((p,q)=>p.dateIn<q.dateIn?1:-1);const cv=S.calving.filter(c=>c.sire===tag);
+  return `<div class="sec"><h3>Turnouts & calves sired<button class="btn s" data-act="turnout" data-bull="${esc(tag)}">Turn out</button></h3><p style="margin:0 0 8px">${cv.length} calves recorded · avg birth wt ${cv.length?nf(avg(cv.map(c=>num(c.bw))))+' lb':'—'} · ${pct(cv.filter(c=>easeN(c.ease)>1).length,cv.length)} assisted</p>${ex.length?`<ul class="alerts">${ex.map(x=>`<li><b>${esc(x.pasture)}</b> <span class="muted">${dshort(x.dateIn)} – ${x.dateOut?dshort(x.dateOut):'now'} · ${new Set(S.breeding.filter(b=>b.exposureId===x.id).map(b=>b.cow)).size} females</span>${x.dateOut?'':`<button class="btn s" data-act="pull" data-id="${esc(x.id)}" style="margin-left:auto">Pull</button>`}</li>`).join('')}</ul>`:'<p class="muted">Not turned out yet.</p>'}</div>`})():''}
+ <div class="sec"><h3>Pedigree</h3>${pedigree(tag)}</div>
+ ${sec('Health','health',{tag,date:t},mini('health',hl,[r=>dshort(r.date),r=>esc(r.kind),r=>esc(r.product),r=>esc([r.dose,r.route].filter(Boolean).join(' ')),r=>wdEnd(r)?'Clears '+dshort(wdEnd(r)):'',r=>esc(r.reason)]))}
+ ${sec('Weights','weights',{tag,date:t,kind:'Routine'},mini('weights',ws,[r=>dshort(r.date),r=>esc(r.kind),r=>nf(num(r.weight))+' lb',r=>r.bcs?'BCS '+esc(r.bcs):'',r=>{const g=adg(r);return g!=null?nf(g,2)+' lb/day':''}]))}
+ ${isF(a)&&kids.length&&!isCalfClass(a)?sec(`Offspring in records (${kids.length})`,'animals',{dam:tag},`<p>${kids.map(k=>chip(k.tag)).join(' ')}</p>`):''}
+ </div><div class="df"><button class="btn p" data-edit="animals:${esc(a.id)}">Edit animal</button>${a.status==='Active'?`<button class="btn" data-act="dispose" data-id="${esc(a.id)}">Mark sold / died</button>`:''}<button class="btn" data-act="close">Close</button></div>`)}
+
+function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
+ return `<div class="head"><div><h2>Pastures & grazing</h2><p>Who is where, stocking per acre, and the grazing log. Click any log entry to change its date.</p></div><div class="bar" style="margin:0"><button class="btn" data-add="grazing">+ Log entry</button><button class="btn p" data-add="pastures">+ Add pasture</button></div></div>
+ ${S.pastures.length?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-bottom:22px">${[...S.pastures].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>{const here=act.filter(a=>a.pasture===p.name);const lg=S.grazing.filter(g=>g.pasture===p.name).sort((a,b)=>a.date<b.date?1:-1)[0];const cap=num(p.capacity);
+ return `<div class="card pcard"><div class="head" style="margin:0"><h3>${esc(p.name)}</h3><button class="btn s" data-edit="pastures:${esc(p.id)}">Edit</button></div><div class="facts"><div><span>Head now</span><b class="${cap&&here.length>cap?'warn':''}">${here.length}${cap?' / '+cap:''}</b></div><div><span>Acres</span>${nf(num(p.acres))}</div><div><span>Acres per head</span>${here.length&&num(p.acres)?nf(num(p.acres)/here.length,1):'—'}</div><div><span>Water</span>${esc(p.water||'—')}</div></div>
+ ${S.exposures.filter(x=>!x.dateOut&&x.pasture===p.name).map(x=>`<p style="margin:8px 0 0">Bull ${chip(x.bull)} <span class="muted">in since ${dshort(x.dateIn)}</span></p>`).join('')}<p class="note">${esc(p.forage||'')}${lg?` · Last: ${esc(lg.action)} ${dshort(lg.date)}`:''}</p><div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="showPasture" data-p="${esc(p.name)}">Show animals</button>${here.length?`<button class="btn s" data-act="moveP" data-p="${esc(p.name)}">Move these ${here.length}</button>`:''}${S.exposures.some(x=>!x.dateOut&&x.pasture===p.name)?'':`<button class="btn s" data-act="turnoutP" data-p="${esc(p.name)}">Turn out bull here</button>`}</div></div>`}).join('')}</div>`:'<div class="empty card" style="margin-bottom:22px">No pastures yet. Add your pastures and traps, then assign animals to them from the Herd page.</div>'}
+ <h3>Grazing log</h3><div class="bar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log"><span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
+
+function feedView(){const inv={};S.feed.forEach(f=>{const k=(f.item||'?')+'|'+(f.unit||'');const o=inv[k]||(inv[k]={item:f.item,unit:f.unit,kind:f.kind,in:0,out:0,cost:0,bq:0});const q=num(f.qty)||0;if(f.dir==='Purchased'){o.in+=q;o.cost+=num(f.cost)||0;o.bq+=q}else o.out+=q});
+ const rows=Object.values(inv).sort((a,b)=>(a.item||'').localeCompare(b.item||''));
+ return listView('feed','Purchases and feeding, with what is left on hand.')+`<div id="inv" class="card" style="margin-top:18px"><h3>On hand</h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Kind</th><th class="r">Bought</th><th class="r">Fed</th><th class="r">On hand</th><th class="r">Avg cost / unit</th><th class="r">Value on hand</th></tr></thead><tbody>${rows.map(r=>{const oh=r.in-r.out,uc=r.bq?r.cost/r.bq:null;return `<tr><td>${esc(r.item)}</td><td>${esc(r.kind)}</td><td class="r">${nf(r.in,1)}</td><td class="r">${nf(r.out,1)}</td><td class="r ${oh<0?'warn':''}"><b>${nf(oh,1)} ${esc(r.unit)}</b></td><td class="r">${uc!=null?'$'+nf(uc,2):'—'}</td><td class="r">${uc!=null?money(oh*uc):'—'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">Log a purchase to start tracking inventory.</p>'}</div>`}
+
+function financeView(){const ys=years('finance');const Y=UI.yr.finance??(ys[0]||'');const rows=S.finance.filter(f=>!Y||yr(f.date)==Y);
+ const inc=sum(rows.filter(f=>f.type==='Income').map(f=>f.amount)),exp=sum(rows.filter(f=>f.type!=='Income').map(f=>f.amount));
+ const cows=S.animals.filter(a=>['Cow','Bred heifer'].includes(a.type)&&(a.status==='Active'||(Y&&yr(a.disposalDate)>=+Y))&&(!Y||!a.dob||yr(a.dob)<+Y)).length;const ss=Y?season(Y):null;
+ const by={};rows.forEach(f=>{const k=f.type+'|'+f.category;by[k]=(by[k]||0)+(num(f.amount)||0)});const mx=Math.max(...Object.values(by),1);
+ const bars=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{const[t,c]=k.split('|');return `<div class="hb"><span>${esc(c)}</span><i class="${t==='Income'?'inc':''}" style="width:${v/mx*100}%"></i><b class="r">${money(v)}</b></div>`}).join('');
+ return `<div class="head"><div><h2>Finances${Y?' '+Y:''}</h2><p>Income and expenses, cost per cow and break-even.</p></div><button class="btn p" data-add="finance">+ Add transaction</button></div>
+ <div class="kpis"><div class="kpi"><b class="ok">${money(inc)}</b><span>Income</span></div><div class="kpi"><b>${money(exp)}</b><span>Expenses</span></div><div class="kpi"><b class="${inc-exp<0?'warn':'ok'}">${money(inc-exp)}</b><span>Net</span></div><div class="kpi"><b>${cows?money(exp/cows):'—'}</b><span>Cost per cow</span><small>${cows} cows & bred heifers</small></div><div class="kpi"><b>${ss&&ss.lbs?'$'+nf(exp/(ss.lbs/100),2):'—'}</b><span>Break-even per cwt weaned</span><small>${ss&&ss.lbs?nf(ss.lbs)+' lb weaned':'Needs weaning weights'}</small></div></div>
+ <div class="card" style="margin-bottom:16px"><h3>By category</h3>${bars||'<p class="muted">No transactions.</p>'}</div>
+ <div class="bar"><input type="search" id="q-finance" placeholder="Search transactions…" value="${esc(UI.q.finance||'')}" aria-label="Search"><select id="y-finance" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==Y?'selected':''}>${v}</option>`).join('')}</select><span id="n-finance" class="muted"></span></div><div id="tb"></div>`}
+
+function reportsView(){const ss=seasons();const Y=UI.ryr||lastSeason();const s=season(Y);const t=today();
+ const row=(k,v,n)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td><td class="muted">${n||''}</td></tr>`;
+ const yrAdj={};S.calving.forEach(c=>{const x=c.calf&&adj205(c.calf);if(x?.adj){(yrAdj[yr(c.date)]=yrAdj[yr(c.date)]||[]).push(x.adj)}});Object.keys(yrAdj).forEach(k=>yrAdj[k]=avg(yrAdj[k]));
+ const cows=S.animals.filter(a=>a.status==='Active'&&isF(a)&&!isCalfClass(a)).map(a=>{const c=S.calving.filter(x=>x.dam===a.tag).sort((x,y)=>x.date>y.date?1:-1);
+  const ratios=c.map(x=>{const v=x.calf&&adj205(x.calf);return v?.adj&&yrAdj[yr(x.date)]?v.adj/yrAdj[yr(x.date)]*100:null});const iv=c.slice(1).map((x,i)=>diff(c[i].date,x.date));const lb=latestBreed(a.tag);const age=a.dob?diff(a.dob,t)/365.25:null;
+  const flags=[];if(lb?.result==='Open')flags.push('Open');if(age>=11)flags.push('Age '+Math.floor(age));const r=avg(ratios);if(r&&r<90)flags.push('Low ratio');const ai=avg(iv);if(ai&&ai>400)flags.push('Long interval');if(c.filter(x=>easeN(x.ease)>2).length>=1)flags.push('Hard pull');if(c.some(x=>x.outcome!=='Alive'))flags.push('Calf lost');
+  return {a,c,age,n:c.length,bw:avg(c.map(x=>num(x.bw))),ratio:r,iv:ai,last:c.length?c[c.length-1].date:null,lb,flags}});
+ const sires={};S.calving.filter(c=>c.sire).forEach(c=>{const o=sires[c.sire]||(sires[c.sire]={n:0,bw:[],ease:[],adj:[],as:0});o.n++;o.bw.push(num(c.bw));o.ease.push(easeN(c.ease));if(easeN(c.ease)>1)o.as++;const x=c.calf&&adj205(c.calf);if(x?.adj)o.adj.push(x.adj)});
+ return `<div class="head"><div><h2>Herd performance — ${s.Y} calf crop</h2><p>Reproduction, weaning, cow productivity, sires and cull candidates.</p></div><select id="ryr" style="width:auto" aria-label="Calf crop year">${ss.map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select></div>
+ ${crCard()}
+  <div class="grid g2"><div class="card"><h3>Reproduction</h3><table><tbody>
+ ${row('Females exposed',nf(s.exposed),'from breeding records')}${row('Pregnancy rate',pct(s.preg,s.checked),`${s.preg} bred, ${s.open} open${s.pending?`, ${s.pending} unchecked`:''}`)}${row('Calving rate',pct(s.calved,s.exposed),`${s.calved} cows calved`)}${row('Calves born',nf(s.calves),`${s.lost} lost`)}${(()=>{const n=re=>s.calv.filter(c=>re.test(c.sex||'')).length,h=n(/^heifer/i),b=n(/^bull/i),st=n(/^steer/i);return s.calves?row('Heifer calves',pct(h,s.calves),`${h} heifers · ${b} bulls${st?` · ${st} steers`:''}${s.calves-h-b-st?` · ${s.calves-h-b-st} not recorded`:''}`)+row('Bull calves',pct(b+st,s.calves),st?'bulls and steers together':''):''})()}${row('Calf death loss',pct(s.lost,s.calves))}${row('Assisted births',pct(s.assisted,s.calves),`${s.assisted} calves`)}${row('Avg birth weight',s.bw?nf(s.bw)+' lb':'—')}
+ ${s.periods?row('Born first 21 days',pct(s.periods[0],s.calves),`then ${pct(s.periods[1],s.calves)}, ${pct(s.periods[2],s.calves)}, later ${pct(s.periods[3],s.calves)}`):''}${s.first?row('Season start',dshort(s.first)):''}</tbody></table></div>
+ <div class="card"><h3>Weaning</h3><table><tbody>${row('Calves weaned (weighed)',nf(s.weaned))}${row('Weaning rate',pct(s.weaned,s.exposed),'calves weaned per cow exposed')}${row('Avg actual weaning wt',s.ww?nf(s.ww)+' lb':'—')}${row('Avg adjusted 205-day',s.adj?nf(s.adj)+' lb':'—','BIF formula with dam-age adjustment')}${row('Total pounds weaned',s.lbs?nf(s.lbs)+' lb':'—')}${row('Pounds weaned per cow exposed',s.exposed&&s.lbs?nf(s.lbs/s.exposed)+' lb':'—')}</tbody></table>
+ <p class="note">Adjusted 205-day weight = (weaning wt − birth wt) ÷ age in days × 205 + birth wt + dam-age adjustment. Calves must be 160–250 days old when weighed.</p></div></div>
+ <div class="card" style="margin-top:14px"><h3>Cow productivity</h3><p class="note" style="margin-top:-6px">Weaning ratio compares each calf’s adjusted 205-day weight with its year’s herd average (100 = average).</p>${cows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Cow</th><th class="r">Age</th><th class="r">Calves</th><th class="r">Avg BW</th><th class="r">Avg ratio</th><th class="r">Calving interval</th><th>Last calved</th><th>Status</th><th>Flags</th></tr></thead><tbody>${cows.sort((x,y)=>(y.flags.length-x.flags.length)||((x.ratio||0)-(y.ratio||0))).map(c=>`<tr><td>${chip(c.a.tag)}</td><td class="r">${c.age?nf(c.age,1):'—'}</td><td class="r">${c.n}</td><td class="r">${c.bw?nf(c.bw):'—'}</td><td class="r ${c.ratio&&c.ratio<90?'warn':c.ratio>=105?'ok':''}">${c.ratio?nf(c.ratio):'—'}</td><td class="r">${c.iv?nf(c.iv)+' d':'—'}</td><td class="nw">${c.last?dshort(c.last):'—'}</td><td>${esc(c.lb?.result||'—')}</td><td>${c.flags.map(f=>`<span class="pill w">${f}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No active cows yet.</p>'}</div>
+ <div class="card" style="margin-top:14px"><h3>Sire summary (all years)</h3>${Object.keys(sires).length?`<div class="scroll"><table class="stack"><thead><tr><th>Sire</th><th class="r">Calves</th><th class="r">Avg BW</th><th class="r">Avg ease</th><th class="r">Assisted</th><th class="r">Avg adj. 205</th></tr></thead><tbody>${Object.entries(sires).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>`<tr><td>${chip(k)}</td><td class="r">${o.n}</td><td class="r">${nf(avg(o.bw))}</td><td class="r">${nf(avg(o.ease),2)}</td><td class="r">${pct(o.as,o.n)}</td><td class="r">${o.adj.length?nf(avg(o.adj))+' lb':'—'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Record sires on calvings to compare them.</p>'}</div>`}
+
+/* ---------- custom graphs: pick a group and a measure ---------- */
+const CR_G=[['hc','Heifer calves',a=>a.type==='Heifer calf'],['bc','Bull calves & steers',a=>['Bull calf','Steer'].includes(a.type)],['calves','All calves',a=>isCalfClass(a)],['heifers','Replacement & bred heifers',a=>['Replacement heifer','Bred heifer'].includes(a.type)],['cows','Cows',a=>a.type==='Cow'],['bulls','Bulls',a=>a.type==='Bull'],['all','Whole herd',()=>true]];
+const CR_M=[['wt','Latest weight','lb',0],['adg','Average daily gain','lb/day',2],['trend','Average weight over time','lb',0],['bw','Birth weight','lb',0],['adj','Adjusted 205-day weight','lb',0],['age','Age','yr',1],['sex','Head by sex (% of group)','head',0],['pasture','Head by pasture','head',0],['breed','Head by breed','head',0]];
+const CR_CAT=['sex','pasture','breed'];
+UI.cr={g:'hc',m:'wt',s:'hi',all:false};
+function crData(){const g=CR_G.find(x=>x[0]===UI.cr.g)||CR_G[0],m=UI.cr.m;
+ const an=S.animals.filter(a=>a.status!=='Reference (not in herd)'&&(UI.cr.all||a.status==='Active')&&g[2](a));
+ if(CR_CAT.includes(m)){const c={};an.forEach(a=>{const fem=a.sex==='Female'||(!a.sex&&isF(a)),cf=isCalfClass(a);const k=m==='sex'?(a.type==='Steer'?'Steers':fem?(cf?'Heifer calves':'Cows & heifers'):a.sex==='Male'||a.type==='Bull'||a.type==='Bull calf'?(cf?'Bull calves':'Bulls'):'Sex not recorded'):a[m]||(m==='pasture'?'No pasture':'Breed not recorded');c[k]=(c[k]||0)+1});return {an,rows:Object.entries(c).map(([k,v])=>({k,v,cat:1}))}}
+ if(m==='trend'){const tags=new Set(an.map(a=>a.tag)),by={};S.weights.filter(w=>tags.has(w.tag)&&num(w.weight)).forEach(w=>(by[w.date]=by[w.date]||[]).push(num(w.weight)));
+  return {an,pts:Object.keys(by).sort().map(d=>({d,v:avg(by[d]),n:by[d].length}))}}
+ const ws=tag=>{const w=S.weights.filter(x=>x.tag===tag&&num(x.weight)).sort((x,y)=>x.date<y.date?-1:1);const c=S.calving.find(x=>x.calf===tag);
+  if(c&&num(c.bw)&&c.date&&(!w.length||w[0].date>c.date))w.unshift({date:c.date,weight:c.bw});return w};
+ const f={wt:a=>num(lastW(a.tag)?.weight),adg:a=>{const w=ws(a.tag);if(w.length<2)return null;const d=diff(w[0].date,w[w.length-1].date);return d>0?(num(w[w.length-1].weight)-num(w[0].weight))/d:null},
+  bw:a=>num(S.calving.find(c=>c.calf===a.tag)?.bw),adj:a=>adj205(a.tag)?.adj??null,age:a=>a.dob?diff(a.dob,today())/365.25:null}[m];
+ return {an,rows:an.map(a=>({k:a.tag,a,v:f(a)})).filter(r=>r.v!=null&&!isNaN(r.v))}}
+function crCard(){const c=UI.cr,M=CR_M.find(x=>x[0]===c.m)||CR_M[0],G=CR_G.find(x=>x[0]===c.g)||CR_G[0],D=crData();
+ const opt=(arr,v)=>arr.map(x=>`<option value="${x[0]}" ${x[0]===v?'selected':''}>${esc(x[1])}</option>`).join('');
+ const f=v=>nf(v,M[3]);let body;
+ if(D.pts){body=D.pts.length?`<div class="fig" style="min-height:260px" id="crfig"><svg id="crsvg" role="img" aria-label="${esc(M[1]+' for '+G[1])}"></svg></div>
+   <p class="note">Each dot is the average of the animals weighed that day; hover or tap one for the count.${c.g==='all'?' The whole herd mixes cows and calves, so the average jumps with who was weighed. Pick one class for a growth curve.':''}</p>
+   <details style="margin-top:8px"><summary class="muted">Show as table</summary><table><thead><tr><th>Weigh date</th><th class="r">Average</th><th class="r">Animals weighed</th></tr></thead><tbody>${D.pts.map(p=>`<tr><td>${dshort(p.d)}</td><td class="r">${f(p.v)} lb</td><td class="r">${p.n}</td></tr>`).join('')}</tbody></table></details>`
+  :`<p class="muted">No weights recorded for ${esc(G[1].toLowerCase())} yet.</p>`}
+ else{const r=[...D.rows].sort(c.s==='tag'&&!D.rows[0]?.cat?(x,y)=>String(x.k).localeCompare(String(y.k),undefined,{numeric:true}):c.s==='lo'?(x,y)=>x.v-y.v:(x,y)=>y.v-x.v);
+  const vals=r.map(x=>x.v),mx=Math.max(...vals,0),av=avg(vals),cat=r[0]?.cat;const w=v=>mx>0?Math.max(0,v/mx*100):0;
+  const miss=cat?0:D.an.length-r.length;
+  body=r.length?`<div class="crstats">${cat?`<span><b>${nf(D.an.length)}</b> head</span>${c.m==='sex'?r.map(x=>`<span>${esc(x.k)} <b>${pct(x.v,D.an.length)}</b></span>`).join(''):`<span><b>${r.length}</b> ${c.m==='pasture'?'pastures':'breeds'}</span>`}`:`<span><b>${r.length}</b> animals</span><span>Average <b>${f(av)} ${M[2]}</b></span><span>Low <b>${f(Math.min(...vals))}</b></span><span>High <b>${f(mx)}</b></span>`}</div>
+   <div class="crbars">${r.map(x=>`<div class="hb" title="${esc(x.k)}: ${f(x.v)} ${M[2]}"><span>${cat?esc(x.k):chip(x.k)}</span><span class="crt"><i style="width:${w(x.v)}%"></i>${cat?'':`<s style="left:${w(av)}%"></s>`}</span><span>${f(x.v)}${cat?` · ${pct(x.v,D.an.length)}`:' '+M[2]}</span></div>`).join('')}</div>
+   ${cat?'':`<p class="note">The thin line across the bars marks the group average.${c.m==='adg'?' Gain runs from the first weight to the latest; for calves the birth weight counts as the first.':''}${miss?` ${miss} of ${D.an.length} ${esc(G[1].toLowerCase())} have no ${esc(M[1].toLowerCase())} recorded and are left out.`:''}</p>`}`
+  :`<p class="muted">${D.an.length?`None of the ${D.an.length} ${esc(G[1].toLowerCase())} have ${c.m==='adg'?'two weights (or a birth weight and one weighing)':c.m==='age'?'a birth date':'this'} recorded yet.`:`No ${esc(G[1].toLowerCase())} ${c.all?'in your records':'active in the herd'}.`}</p>`}
+ return `<div class="card" style="margin-bottom:14px"><h3>Custom graphs</h3><p class="note" style="margin-top:-6px">Pick a group and what to measure. Click a tag to open that animal.</p>
+  <div class="bar"><select id="cr-g" aria-label="Group" style="width:auto">${opt(CR_G,c.g)}</select><select id="cr-m" aria-label="Measure" style="width:auto">${opt(CR_M,c.m)}</select>
+  ${D.pts||CR_CAT.includes(c.m)?'':`<select id="cr-s" aria-label="Order" style="width:auto">${opt([['hi','Highest first'],['lo','Lowest first'],['tag','By tag']],c.s)}</select>`}
+  <label style="display:inline-flex;flex:0 0 auto;width:auto;gap:8px;align-items:center;font-size:14px;margin:0"><input type="checkbox" id="cr-all" style="margin:0;min-width:0;width:20px" ${c.all?'checked':''}> Include sold &amp; died</label></div>
+  <h4 style="margin:12px 0 8px">${esc(M[1])} · ${esc(G[1])}</h4>${body}</div>`}
+function crDraw(){const s=$('#crsvg');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;const P=crData().pts||[];if(!P.length)return;
+ const L=52,R=24,T=16,B=30,t0=+pd(P[0].d),t1=+pd(P[P.length-1].d),span=t1-t0||1;
+ const lo=Math.min(...P.map(p=>p.v)),hi=Math.max(...P.map(p=>p.v));const step=[50,100,200,250,500,1000].find(s=>(hi-lo)/s<=5)||1000;
+ const y0=Math.max(0,Math.floor(lo/step)*step-(lo===hi?step:0)),y1=Math.ceil(hi/step)*step+(lo===hi||Math.ceil(hi/step)*step===y0?step:0);
+ const X=d=>P.length===1?(L+W-R)/2:L+(+pd(d)-t0)/span*(W-L-R),Yp=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+ let g='';for(let v=y0;v<=y1+.1;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Yp(v)}" y2="${Yp(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${Yp(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${nf(v)}</text>`;
+ /* date labels: always the last weigh day, then earlier ones only where they don't crowd it (110px apart) */
+ const xl=[];for(let i=P.length-1;i>=0;i--){const x=X(P[i].d);if(!xl.length||xl[xl.length-1].x-x>=110)xl.push({x,d:P[i].d})}
+ xl.forEach((p,i)=>g+=`<text x="${p.x}" y="${H-8}" text-anchor="${P.length===1?'middle':i===0?'end':p.x-L<60?'start':'middle'}" font-size="12" fill="var(--mute)">${dshort(p.d)}</text>`);
+ const path=P.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Yp(p.v).toFixed(1)).join(' ');
+ g+=`<path d="${path}" fill="none" stroke="var(--red)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+ g+=P.map(p=>`<g><title>${dshort(p.d)}: average ${nf(p.v)} lb (${p.n} weighed)</title><circle cx="${X(p.d)}" cy="${Yp(p.v)}" r="12" fill="transparent"/><circle cx="${X(p.d)}" cy="${Yp(p.v)}" r="4.5" fill="var(--red)" stroke="var(--card)" stroke-width="2"/></g>`).join('');
+ const e=P[P.length-1];g+=`<text x="${X(e.d)-10}" y="${Yp(e.v)-10}" text-anchor="end" paint-order="stroke" stroke="var(--card)" stroke-width="4" font-size="13" font-weight="700" fill="var(--ink)">${nf(e.v)} lb</text>`;
+ s.innerHTML=g}
+const cro=new ResizeObserver(()=>crDraw());
+
+function dataView(){const n=NAMES.reduce((s,k)=>s+(k==='settings'?0:S[k].length),0);let local=0;if(db){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');local=Object.values(j).reduce((s,v)=>s+(Array.isArray(v)?v.length:0),0)}catch(e){}}
+ return `<div class="head"><div><h2>Data & settings</h2><p>${nf(n)} records. ${GAS?'Saved straight into your Google Sheet, one tab per table.':db?'Saved to this page’s shared records, so they follow you to any device you open it on, and to anyone you share it with as an editor.':'Saved in this browser only. Export a backup regularly.'}</p></div></div>
+ <div class="grid g2"><div class="card"><h3>Ranch</h3><div class="form"><label class="wide"><span>Ranch / farm name</span><input id="farmName" value="${esc(farmName())}"></label></div><p><button class="btn p" data-act="saveFarm">Save name</button></p></div>
+ <div class="card"><h3>Backup & restore</h3><p class="note">A backup holds every record as JSON. Restoring adds records from the file and replaces any with the same id.</p><div class="bar"><button class="btn p" data-act="exportJson">Download backup</button><button class="btn" data-act="copyJson">Copy backup</button><label class="btn" for="imp">Restore from file</label><input type="file" id="imp" accept=".json,application/json" hidden></div>${local&&db?`<p class="note">This browser also holds ${local} records saved before sharing was available.</p><button class="btn" data-act="pushLocal">Add this browser’s records</button>`:''}</div>
+ <div class="card"><h3>Import from a spreadsheet</h3><p class="note">Bring in records from Excel (.xlsx), a CSV file, or cells copied and pasted. You match the columns and check a preview before anything is saved.</p><div class="bar">${Object.keys(SCH).map(k=>`<button class="btn s" data-imp="${k}">${SCH[k].t}</button>`).join('')}</div></div>
+ <div class="card"><h3>Export spreadsheets (CSV)</h3><p class="note">One table at a time, for Excel or your accountant.</p><div class="bar">${Object.keys(SCH).map(k=>`<button class="btn s" data-csv="${k}">${SCH[k].t}</button>`).join('')}</div></div>
+ ${GAS?`<div class="card"><h3>Your Google Sheet</h3><p class="note">Every record lives in ${GA.url?`<a href="${esc(GA.url)}" target="_blank" rel="noopener">${esc(GA.title||'your Google Sheet')}</a>`:'your Google Sheet'}. You can edit rows there too; to add a row in the sheet, leave its Record ID blank and the app fills it in. Don’t change the header row.</p><p class="note">${GA.err?esc(GA.err):GA.loaded?'Last read from the sheet at '+new Date(GA.loaded).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':''}</p><div class="bar"><button class="btn p" data-act="gaReload">Reload from the sheet</button>${HOSTED?'<button class="btn" data-act="connEdit">Change connection</button>':''}</div></div>`:`<div class="card"><h3>Google Sheets copy</h3>${gsCfg()?.sheetId?`<p class="note">Every change you save here is copied to <a href="${esc(gsCfg().url)}" target="_blank" rel="noopener">${esc(gsCfg().title||'your Google Sheet')}</a>, one tab per table. You can also edit rows in the sheet, then bring those edits back in.</p><p class="note" id="gsStat" role="status">${esc(gsStatus())}</p><div class="bar"><button class="btn p" data-act="gsPush">Copy everything to the sheet</button><button class="btn" data-act="gsPull">Bring in edits from the sheet</button><button class="btn" data-act="gsUnlink">Stop copying</button></div>`:`<p class="note">Keep a live copy of every record in a Google Sheet. Make a blank sheet at <a href="https:\/\/sheets.new" target="_blank" rel="noopener">sheets.new</a>, copy its link from the address bar, and paste it here. The app adds a tab for each table.</p>${GS.mcp?'':'<p class="note">This works when the page is open on claude.ai with the Google Sheets connector added.</p>'}<div class="form"><label class="wide"><span>Google Sheet link</span><input id="gsUrl" placeholder="https:\/\/docs.google.com/spreadsheets/d/…"></label></div><p class="note" id="gsStat" role="status">${esc(GS.err||GS.msg)}</p><div class="bar"><button class="btn p" data-act="gsLink">Link sheet and copy records</button></div>`}</div>`}
+ <div class="card"><h3>Sample herd</h3><p class="note">Loads a believable 30-cow herd with two calf crops, breeding, health, weights, pastures, feed and money, so you can try every page. Erase it before entering your own herd.</p><div class="bar"><button class="btn" data-act="sample">Load sample herd</button><button class="btn d" data-act="eraseAsk">Erase all records</button></div></div></div>
+ <textarea id="out" rows="6" hidden aria-label="Exported data" style="margin-top:14px"></textarea>`}
+
+const farmName=()=>S.settings.find(s=>s.id==='farm')?.name||'Cow-Calf Records';
+
+/* ---------- render ---------- */
+function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae=document.activeElement;const fid=ae?.id&&!ae.closest('dialog')?ae.id:null;const ss=fid&&ae.selectionStart;
+ $('#nav').innerHTML=navHtml(v);$('#farm').textContent=farmName();document.title=farmName();
+ $('#tags').innerHTML=[...S.animals].sort((a,b)=>(a.tag||'').localeCompare(b.tag||'',undefined,{numeric:true})).map(a=>`<option value="${esc(a.tag)}">${esc([a.name,a.type].filter(Boolean).join(' · '))}</option>`).join('');
+ const m=$('#main');ro.disconnect();
+ if(v==='dashboard'){m.innerHTML=dashboard();ro.observe($('#cfig'))}
+ else if(v==='herd'){m.innerHTML=herdView();fillHerd()}
+ else if(v==='pastures'){m.innerHTML=pasturesView();fillList('grazing')}
+ else if(v==='feed'){m.innerHTML=feedView();fillList('feed')}
+ else if(v==='finance'){m.innerHTML=financeView();UI.yr.finance=$('#y-finance').value;fillList('finance')}
+ else if(v==='reports'){m.innerHTML=reportsView();if($('#crfig'))cro.observe($('#crfig'))}
+ else if(v==='data')m.innerHTML=dataView();
+ else if(v==='more')m.innerHTML=moreView();
+ else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'Each birth: calf, weight, ease and outcome. A new calf tag is added to the herd automatically.',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
+ if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(ss!=null)el.setSelectionRange(ss,ss)}catch(e){}}}}
+
+/* ---------- dialogs & forms ---------- */
+const dlg=$('#dlg');
+function openDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function closeDlg(){dlg.close()}
+function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,sex:calfKind(rec)}:rec):{...def};const sc=SCH[col];
+ openDlg(`<form id="frm" novalidate data-col="${col}"><div class="dh"><h3 style="margin:0">${rec?'Edit':'New'} ${sc.one}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div>
+ <div class="db"><div class="form">${sc.f.map(([k,l,t,o,req])=>{const v=r[k]??'';const id='f_'+k;let inp;
+  if(t==='s'){const opts=typeof o==='function'?o():o;inp=`<select id="${id}" name="${k}"><option value="">—</option>${[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+  else if(t==='a')inp=`<textarea id="${id}" name="${k}" rows="3">${esc(v)}</textarea>`;
+  else if(t==='g'){const multi=(col==='health'&&k==='tag')||(col==='grazing'&&k==='tags');inp=`<div class="combo"><input id="${id}" name="${k}" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-combo="${k}" data-col="${col}" data-multi="${multi?1:0}" placeholder="${multi?'Pick animals or a group below':'Type or pick a tag'}" value="${esc(v)}"><button type="button" class="cbtn" data-cbtn="${id}" aria-label="Show list" tabindex="-1">▾</button><div class="cl" role="listbox" hidden></div></div>`}
+  else inp=`<input id="${id}" name="${k}" type="${t==='d'?'date':t==='n'?'number':'text'}" ${t==='n'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`;
+  return `<label class="${t==='a'?'wide':''}" for="${id}"><span>${esc(l)}${req?'&nbsp;*':''}</span>${inp}</label>`}).join('')}</div>
+  ${col==='calving'?`<p class="ok" id="sirenote" style="margin:12px 0 0"></p>${rec?'':'<p class="note">If the calf tag is new, the calf is added to the herd with the dam’s breed and pasture. Leave Sire blank to fill it from the dam’s AI or bull-exposure records.</p>'}`:''}${col==='health'?`<div style="margin-top:14px"><b style="font-size:14px">Add a group to this record</b><div class="bar" style="margin:6px 0 0">${[['cows','All cows & bred heifers'],['heifers','Replacement heifers'],['calves','All calves'],['bulls','All bulls'],['all','Whole active herd']].map(([g,l])=>`<button type="button" class="btn s" data-grp="${esc(g)}">${esc(l)}</button>`).join('')}<button type="button" class="btn s" data-grp="clear">Clear</button></div>${pastureNames().length?`<div class="bar" style="margin:6px 0 0"><select id="grp-m" aria-label="In or not in"><option value="p">Everything in</option><option value="x">Everything except</option></select><select id="grp-p" aria-label="Pasture">${pastureNames().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select><button type="button" class="btn s" data-grp="pas">Add</button></div>`:''}</div><p class="note">One record covers every animal listed; it shows on each animal’s page and in withdrawal alerts.</p>`:''}<p class="warn" id="ferr"></p></div>
+ <div class="df"><button class="btn p" type="submit">Save</button><button type="button" class="btn" data-act="close">Cancel</button>${rec?`<button type="button" class="btn d" data-act="del" data-col="${col}" data-id="${esc(rec.id)}" style="margin-left:auto">Delete</button>`:''}</div></form>`);
+ $('#frm').onsubmit=e=>{e.preventDefault();save(col,rec)};if(col==='calving')calvSire();setTimeout(()=>dlg.querySelector('input,select')?.focus(),30)}
+async function save(col,old){const fd2=new FormData($('#frm'));const vals={};const err=[];
+ SCH[col].f.forEach(([k,l,t,o,req])=>{let v=String(fd2.get(k)??'').trim();if(t==='n'&&v!=='')v=num(v);vals[k]=v;if(req&&(v===''||v==null))err.push(l)});
+ if(col==='grazing')vals.tags=[...new Set(healthTags({tag:vals.tags}))].join(', ');
+ if(col==='health'){vals.tag=[...new Set(healthTags(vals))].join(', ');if(!vals.tag&&!err.includes(SCH.health.f[0][1]))err.push('Animal tag(s)')}
+ if(err.length){$('#ferr').textContent='Please fill in: '+err.join(', ');return}
+ if(col==='animals'&&S.animals.some(a=>a.tag===vals.tag&&a.id!==old?.id)){$('#ferr').textContent=`Tag ${vals.tag} is already used by another animal.`;return}
+ const rec={...(old||{}),...vals,id:old?.id||uid()};
+ if(col==='animals'&&old&&old.tag!==vals.tag)await renameTag(old.tag,vals.tag);
+ if(col==='animals'&&old&&old.pasture!==rec.pasture){if(!rec.pastureDate||rec.pastureDate===old.pastureDate)rec.pastureDate=today();const{it}=moveItems([old],rec.pasture,rec.pastureDate,'Changed on animal record');for(const[c,r]of it)if(c!=='animals')await put(c,r,1)}
+ let moved=0;if(col==='grazing'&&old&&old.date!==rec.date){const it=moveDateItems(old,rec.date);moved=it.length;for(const[c,r]of it)await put(c,r,1)}
+ let renamed='';if(col==='calving'&&rec.calf&&rec.calf!==old?.calf){const nt=calfId(rec.calf,rec);if(nt!==rec.calf){renamed=rec.calf;rec.calf=nt}}
+ if(col==='calving'){const s=sireFor(rec.dam,rec.date);if(!rec.sire&&s?.sire)rec.sire=s.sire;if(s?.rec&&s.rec.sire===rec.sire&&(s.rec.result||'Pending')==='Pending')await put('breeding',{...s.rec,result:'Bred'},1)}
+ closeDlg();await put(col,rec,1);
+ const cls=classItems(col,[rec]);for(const a of cls)await put('animals',a,1);const cm=cls.map(a=>` ${a.tag} is now a ${a.type.toLowerCase()}.`).join('');
+ if(col==='calving'&&rec.calf&&!A.get(rec.calf)){await put('animals',calfRecord(rec),1);toast((renamed?`Tag ${renamed} already belongs to another animal, so the calf was saved as ${rec.calf}.`:`Calf ${rec.calf} added to the herd.`)+cm)}
+ else toast(`${SCH[col].one[0].toUpperCase()+SCH[col].one.slice(1)} saved.${moved?' Linked move records, animals’ pasture dates and bull exposure dates were updated too.':''}${cm}`);render()}
+/* automatic class changes: a heifer that calves becomes a Cow; a replacement heifer (or heifer calf) checked Bred becomes a Bred heifer */
+function classItems(col,recs){const out=new Map();if(col!=='calving'&&col!=='breeding')return [];
+ recs.forEach(r=>{const tag=col==='calving'?r.dam:r.cow;const a=out.get(tag)||A.get(tag);if(!a||a.status!=='Active'||!isF(a))return;
+  if(col==='calving'&&['Bred heifer','Replacement heifer','Heifer calf'].includes(a.type))out.set(tag,{...a,type:'Cow'});
+  else if(col==='breeding'&&r.result==='Bred'&&['Replacement heifer','Heifer calf'].includes(a.type)&&!S.calving.some(c=>c.dam===tag&&c.date>=r.date))out.set(tag,{...a,type:'Bred heifer'})});
+ return [...out.values()]}
+async function renameTag(o,n){const items=[];Object.entries(SCH).forEach(([c,sc])=>{if(c==='animals'){S.animals.forEach(a=>{if(a.dam===o||a.sire===o)items.push([c,{...a,dam:a.dam===o?n:a.dam,sire:a.sire===o?n:a.sire}])});return}
+ S[c].forEach(r=>{let ch=0;const x={...r};sc.f.forEach(([k,,t])=>{if(t==='g'&&r[k]){const parts=healthTags({tag:r[k]});if(parts.includes(o)){x[k]=parts.map(p=>p===o?n:p).join(', ');ch=1}}});if(k2(c)&&r.calf===o){x.calf=n;ch=1}if(ch)items.push([c,x])})});
+ for(const[c,r]of items)await put(c,r,1)}
+const k2=c=>c==='calving';
+
+let undoT;function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button id="undo">Undo</button>':''}`;t.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>t.hidden=true,undo?7000:3500);if(undo)$('#undo').onclick=()=>{t.hidden=true;undo()}}
+
+let dls=null;if(window.claude&&typeof claude.use==='function')claude.use('downloads').then(d=>{dls=d}).catch(()=>{});
+async function dl(name,text,type){if(dls){try{await dls.save({filename:name,data:text});toast('Saved '+name);return}catch(e){const o=$('#out');if(o){o.hidden=false;o.value=text}toast('Download declined — the data is in the box below.');return}}try{const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){}
+ const o=$('#out');if(o){o.hidden=false;o.value=text;o.select()}toast('If no download started, the data is in the box below — copy it into a file.')}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied to clipboard.')}catch(e){const o=$('#out');o.hidden=false;o.value=text;o.select();toast('Select the text in the box and copy it.')}}
+const backup=()=>JSON.stringify({app:'cow-calf-records',version:1,exported:new Date().toISOString(),...Object.fromEntries(NAMES.map(n=>[n,S[n]]))},null,1);
+function csv(col){const f=SCH[col].f;const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return [f.map(x=>q(x[1])).join(','),...S[col].map(r=>f.map(x=>q(r[x[0]])).join(','))].join('\n')}
+
+/* ---------- spreadsheet import ---------- */
+const IMP={};
+const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const ALIAS={name:['cowname','animalname','nickname','bullname'],tag:['eartag','tagno','tagnumber','visualtag','visualid','id','cowid','animalid','number','no','tags','animal','animaltag'],cow:['tag','eartag','cowtag','cowid','id','animal','femaletag'],dob:['dob','birthdate','born','birthday','dateofbirth','bd','datebirth','calvingdate'],dam:['dam','damtag','damid','mother','cow'],sire:['sire','siretag','sireid','father','bull','service sire','sirename','semen'],type:['class','type','category','animalclass','kind'],sex:['sex','gender'],eid:['eid','rfid','electronicid','rfidtag','eidtag'],color:['color','colour','markings','description'],pasture:['pasture','location','field','pen','lot','paddock'],notes:['notes','comments','remarks','comment','note'],purchaseDate:['purchasedate','datepurchased','bought','purchased'],purchasePrice:['purchaseprice','cost','price','paid'],weight:['weight','wt','lbs','lb','weightlb'],bw:['bw','birthweight','birthwt'],calf:['calf','calftag','calfid'],amount:['amount','total','value'],desc:['description','memo','details'],due:['due','duedate','date'],title:['task','title','job']};
+function guessField(col,h){const n=norm(h);if(!n)return '';const f=SCH[col].f;for(const[k,l]of f)if(norm(k)===n||norm(l)===n)return k;
+ for(const[k,a]of Object.entries(ALIAS))if(f.some(x=>x[0]===k)&&a.some(x=>norm(x)===n))return k;
+ for(const[k,l]of f)if(n.length>2&&(norm(l).startsWith(n)||n.startsWith(norm(k))))return k;return ''}
+function parseTable(text){text=String(text).replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'';const cnt=c=>first.split(c).length;const d=cnt('\t')>1&&cnt('\t')>=cnt(',')?'\t':cnt(';')>cnt(',')?';':',';
+ const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"'&&f==='')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+ if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>String(x).trim()!==''))}
+function normDate(s){s=String(s).trim();let m;const P=(y,mo,d)=>{y=+y;mo=+mo;d=+d;if(y<100)y+=y>50?1900:2000;const t=new Date(y,mo-1,d);return t.getFullYear()===y&&t.getMonth()===mo-1&&t.getDate()===d?fd(t):''};
+ if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))return P(m[1],m[2],m[3]);
+ if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/))return P(m[3],m[1],m[2]);
+ if(/^\d{5}(\.\d+)?$/.test(s)){const t=new Date(1899,11,30);t.setDate(t.getDate()+Math.floor(+s));return fd(t)}
+ if(/^\d{4}$/.test(s))return s+'-01-01';const t=new Date(s);return isNaN(t)?'':fd(t)}
+function fitOpt(col,k,v){const n=norm(v);
+ if(col==='calving'&&k==='sex')return calfKind({sex:v})||'';
+ if(k==='sex'){if(['f','female','cow','heifer','h','fem'].includes(n))return 'Female';if(['m','male','bull','steer','b','s','bullcalf'].includes(n))return 'Male';return ''}
+ if(col==='animals'&&k==='type'){const syn={heifer:'Replacement heifer',replacement:'Replacement heifer',open:'Replacement heifer',bred:'Bred heifer',bredheifer:'Bred heifer',calf:'',cows:'Cow',bulls:'Bull',steers:'Steer',feeders:'Feeder',heifercalf:'Heifer calf',bullcalf:'Bull calf'};if(n in syn)return syn[n]}
+ if(col==='calving'&&k==='ease'&&/^\d$/.test(n))return EASE[+n-1]||'';
+ const def=SCH[col].f.find(x=>x[0]===k);const opts=typeof def[3]==='function'?def[3]():def[3]||[];
+ const hit=opts.find(o=>norm(o)===n)||opts.find(o=>n&&norm(o).startsWith(n));if(hit)return hit;
+ if(k==='pasture'||k==='category')return String(v).trim();return ''}
+let xl;function loadXL(){return xl||(xl=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https:\/\/cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>window.XLSX?res(window.XLSX):rej();s.onerror=()=>{xl=null;rej()};document.head.append(s)}))}
+function importDlg(col){Object.assign(IMP,{col,head:[],rows:[],map:[],opt:{type:'Cow',pasture:'',dup:'update',origin:''}});const sc=SCH[col];
+ openDlg(`<div class="dh"><h3 style="margin:0">Import ${sc.t.toLowerCase()} from a spreadsheet</h3><button class="btn s" data-act="close" aria-label="Close">✕</button></div>
+ <div class="db"><p>The first row should hold column headings${col==='animals'?' such as <b>Tag, Name, Breed, Birth date, Dam, Sire</b>. Only the ear tag is required':''}. Columns are matched to fields automatically, and you can change any match on the next step.</p>
+ <div class="bar"><label class="btn p" for="imp-file">Choose file (.xlsx, .csv)</label><input type="file" id="imp-file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv" hidden><button class="btn" data-act="impTpl">Download blank template</button></div>
+ <label for="imp-paste" style="display:block;font-weight:600;margin:14px 0 4px">…or paste cells copied from Excel or Google Sheets</label><textarea id="imp-paste" rows="7" placeholder="Tag&#9;Name&#9;Breed&#9;Birth date&#10;101&#9;Daisy&#9;Angus&#9;3/11/2018"></textarea>
+ <p class="note">Dates may be written 3/11/2018 (month first), 2018-03-11, or as Excel dates. Dollar signs and commas in numbers are fine.</p><p class="warn" id="imp-err"></p></div>
+ <div class="df"><button class="btn p" data-act="impPaste">Read pasted cells</button><button class="btn" data-act="close">Cancel</button></div>`)}
+function impLoad(text){const rows=parseTable(text);if(rows.length<2){$('#imp-err').textContent='Found no rows below a heading row. Check the file, or include the heading row when you copy.';return}
+ const w=Math.max(...rows.map(r=>r.length));IMP.head=Array.from({length:w},(_,j)=>String(rows[0][j]??'').trim());IMP.rows=rows.slice(1);
+ const used=new Set();IMP.map=IMP.head.map(h=>{const k=guessField(IMP.col,h);if(!k||used.has(k))return '';used.add(k);return k});impStep2()}
+function calfRecord(c){const dam=A.get(c.dam);const alive=(c.outcome||'Alive')==='Alive';const k=calfKind(c)||'Bull calf';
+ return {id:uid(),tag:c.calf,sex:k==='Heifer calf'?'Female':'Male',type:k,status:alive?'Active':'Died',dob:c.date,dam:c.dam||'',sire:c.sire||'',breed:dam?.breed||'',pasture:alive?dam?.pasture||'':'',origin:'Raised',disposalDate:alive?'':c.date,disposalReason:alive?'':c.outcome}}
+/* a calf may not share a tag with another animal: give it year-tag, e.g. 2026-26 */
+function calfId(tag,c,taken=new Set()){tag=String(tag).trim();const same=a=>a&&a.dob===c.date&&(!c.dam||a.dam===c.dam);
+ if((!A.get(tag)||same(A.get(tag)))&&!taken.has(tag))return tag;const y=yr(c.date)||new Date().getFullYear();
+ const base=tag.startsWith(y+'-')?tag:`${y}-${tag}`;let t=base,i=2;while((A.get(t)&&!same(A.get(t)))||taken.has(t))t=`${base}-${i++}`;return t}
+/* match "63" to the herd's "63L" or "59" to "59?" when that is the only close tag */
+function resolveTag(v){v=String(v).trim();if(!v||A.get(v))return v;const c=[...A.keys()].filter(t=>t.startsWith(v)&&!/[0-9]/.test(t[v.length]));return c.length===1?c[0]:v}
+function impBuild(){const{col,rows,map,opt}=IMP;const f=SCH[col].f;const out=[],skip=[],seen=new Set(),newP=new Set(),bad=[],taken=new Set();let upd=0,renamedN=0;
+ rows.forEach((cells,i)=>{const raw={};map.forEach((k,j)=>{if(!k)return;let v=String(cells[j]??'').trim();if(v==='')return;const t=f.find(x=>x[0]===k)[2];
+  if(t==='d'){const d=normDate(v);if(!d){bad.push(`Row ${i+2}: “${v}” is not a date I can read (${f.find(x=>x[0]===k)[1]})`);return}v=d}else if(t==='n'){v=num(v.replace(/[$,\s]|lbs?$/gi,''));if(v==null)return}else if(t==='s'){v=fitOpt(col,k,v);if(!v)return}else if(t==='g'&&!(col==='animals'&&k==='tag'))v=resolveTag(v)
+  raw[k]=v});if(!Object.keys(raw).length)return;
+  if(col==='animals'){if(!raw.tag){skip.push(`Row ${i+2}: no ear tag`);return}if(seen.has(raw.tag)){skip.push(`Row ${i+2}: tag ${raw.tag} appears twice in the file`);return}seen.add(raw.tag);
+   const ex=A.get(raw.tag);if(ex){if(opt.dup==='skip'){skip.push(`Row ${i+2}: tag ${raw.tag} is already in the herd`);return}out.push({...ex,...raw});upd++;if(raw.pasture&&!pastureNames().includes(raw.pasture))newP.add(raw.pasture);return}
+   const r={status:'Active',...raw};r.type=r.type||opt.type;r.sex=r.sex||(FEMALE.includes(r.type)?'Female':'Male');if(!r.pasture&&opt.pasture)r.pasture=opt.pasture;if(!r.origin&&opt.origin)r.origin=opt.origin;
+   if(r.pasture&&!pastureNames().includes(r.pasture))newP.add(r.pasture);out.push({...r,id:uid()});return}
+  const r={...raw};if(col==='calving'&&r.calf){const nt=calfId(r.calf,r,taken);if(nt!==r.calf)renamedN++;r.calf=nt;taken.add(nt)}if(col==='breeding'&&!r.result)r.result=r.checkDate?'Bred':'Pending';if(col==='calving'){r.outcome=r.outcome||'Alive';r.ease=r.ease||EASE[0]}if(col==='tasks')r.done=r.done||'No';if(col==='health'&&!r.kind)r.kind='Other';if(col==='weights'&&!r.kind)r.kind='Routine';
+  const miss=f.filter(x=>x[4]&&(r[x[0]]==null||r[x[0]]==='')).map(x=>x[1]);if(miss.length){skip.push(`Row ${i+2}: missing ${miss.join(', ')}`);return}out.push({...r,id:uid()})});
+ return {out,skip,upd,newP:[...newP],bad,renamedN}}
+function impStep2(){const{col,head,rows,map,opt}=IMP;const f=SCH[col].f;
+ openDlg(`<div class="dh"><h3 style="margin:0">Match columns · ${rows.length} rows</h3><button class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db">
+ <div class="scroll"><table><thead><tr><th>Column in your sheet</th><th>Example</th><th>Save as</th></tr></thead><tbody>${head.map((h,j)=>`<tr><td><b>${esc(h||'(no heading)')}</b></td><td class="muted">${esc(rows.find(r=>String(r[j]??'').trim())?.[j]??'')}</td><td><select data-map="${j}" aria-label="Field for ${esc(h)}"><option value="">Don’t import</option>${f.map(([k,l])=>`<option value="${k}" ${map[j]===k?'selected':''}>${esc(l)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
+ ${col==='animals'?`<div class="form" style="margin-top:14px"><label><span>Class when blank</span><select id="imp-type">${TYPES.map(t=>`<option ${opt.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label><span>Pasture when blank</span><select id="imp-pas"><option value="">None</option>${pastureNames().map(p=>`<option ${opt.pasture===p?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+ <label><span>Origin when blank</span><select id="imp-org"><option value="">—</option>${['Raised','Purchased'].map(p=>`<option ${opt.origin===p?'selected':''}>${p}</option>`).join('')}</select></label>
+ <label><span>Tags already in the herd</span><select id="imp-dup"><option value="update" ${opt.dup==='update'?'selected':''}>Update them (blank cells keep what’s there)</option><option value="skip" ${opt.dup==='skip'?'selected':''}>Skip them</option></select></label></div>`:''}
+ <div id="impSum" style="margin-top:16px"></div></div>
+ <div class="df"><button class="btn p" data-act="impGo" id="impGo">Import</button><button class="btn" data-act="impBack">Back</button><button class="btn" data-act="close">Cancel</button></div>`);impSum()}
+function impSum(){const{col}=IMP;const b=impBuild();const cols=COLS[col]||[];const nNew=b.out.length-b.upd;
+ const prev=b.out.slice(0,6);const keys=SCH[col].f.filter(x=>prev.some(r=>r[x[0]]!=null&&r[x[0]]!=='')).slice(0,8);
+ $('#impSum').innerHTML=`<p><b>${nNew} new</b>${b.upd?`, <b>${b.upd} updated</b>`:''}${b.skip.length?`, <span class="warn">${b.skip.length} skipped</span>`:''}.${b.renamedN?` ${b.renamedN} calf tags already belong to other animals (often the mother), so those calves get year IDs like ${esc(b.out.find(r=>/^\d{4}-/.test(r.calf||''))?.calf||'2026-26')}.`:''}${col==='calving'?' A herd record is made for each new calf.':''}${b.newP.length?` New pastures will be added: ${b.newP.map(esc).join(', ')}.`:''}</p>
+ ${prev.length?`<div class="scroll"><table><thead><tr>${keys.map(k=>`<th>${esc(k[1])}</th>`).join('')}</tr></thead><tbody>${prev.map(r=>`<tr>${keys.map(k=>`<td>${k[2]==='d'&&r[k[0]]?dshort(r[k[0]]):esc(r[k[0]]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${b.out.length>6?`<p class="note">…and ${b.out.length-6} more.</p>`:''}`:''}
+ ${b.skip.length||b.bad.length?`<details style="margin-top:10px"><summary class="warn">${b.skip.length} rows skipped, ${b.bad.length} cells not read</summary><ul>${[...b.skip,...b.bad].slice(0,60).map(s=>`<li>${esc(s)}</li>`).join('')}</ul></details>`:''}`;
+ const g=$('#impGo');g.disabled=!b.out.length;g.textContent=b.out.length?`Import ${b.out.length} ${b.out.length===1?SCH[col].one:SCH[col].t.toLowerCase()==='herd'?'animals':'records'}`:'Nothing to import'}
+async function impGo(){const{col}=IMP;const b=impBuild();if(!b.out.length)return;closeDlg();
+ const it=b.newP.map(name=>['pastures',{id:uid(),name}]).concat(b.out.map(r=>[col,r]));
+ if(col==='calving')b.out.forEach(r=>{if(r.calf&&!A.get(r.calf))it.push(['animals',calfRecord(r)])});const cls=classItems(col,b.out);cls.forEach(a=>it.push(['animals',a]));await bulk(it,'Importing');
+ toast(`Imported ${b.out.length-b.upd} new${b.upd?`, updated ${b.upd}`:''}${b.skip.length?`, skipped ${b.skip.length}`:''}.${cls.length?` ${cls.length} heifer${cls.length>1?'s':''} moved up a class.`:''}`)}
+function impTemplate(col){const f=SCH[col].f;const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;const ex={animals:['101','Daisy','','Female','Cow','Active','Angus','Black','3/11/2018','','','','Raised','','','','','',''],breeding:['101','AI','5/10/2026','','AI sire','','9/18/2026','Bred','','']};
+ dl(`${col}-import-template.csv`,f.map(x=>q(x[1])).join(',')+'\n'+(ex[col]?ex[col].map(q).join(',')+'\n':''),'text/csv')}
+
+/* ---------- bull exposure: turn bulls out with a pasture's females ---------- */
+const exposable=a=>a&&a.status==='Active'&&isF(a)&&!isCalfClass(a);
+function exposureSync(a,newP,date,moveId){const out=[];if(!exposable(a)||(a.pasture||'')===(newP||''))return out;
+ S.exposures.filter(x=>!x.dateOut&&x.pasture===a.pasture).forEach(x=>S.breeding.filter(b=>b.exposureId===x.id&&b.cow===a.tag&&!b.exposureEnd).forEach(b=>out.push(['breeding',{...b,exposureEnd:date,endMoveId:moveId||''}])));
+ S.exposures.filter(x=>!x.dateOut&&x.pasture===newP).forEach(x=>{if(!S.breeding.some(b=>b.exposureId===x.id&&b.cow===a.tag&&!b.exposureEnd))out.push(['breeding',{id:uid(),cow:a.tag,method:'Natural',date:date>x.dateIn?date:x.dateIn,sire:x.bull,result:'Pending',exposureId:x.id,moveId:moveId||'',notes:`Bull exposure in ${x.pasture}`}])});
+ return out}
+/* moving cattle between pastures, with a date that can be edited later */
+function moveItems(mv,p,date,note){const gid=uid(),it=[],from={};const moving=mv.filter(a=>(a.pasture||'')!==p);
+ moving.forEach(a=>{(from[a.pasture||'']=from[a.pasture||'']||[]).push(a.tag);it.push(['animals',{...a,pasture:p,pastureDate:date}]);it.push(...exposureSync(a,p,date,gid))});
+ Object.entries(from).forEach(([fp,tags])=>{if(fp)it.push(['grazing',{id:uid(),date,pasture:fp,action:'Moved out',head:tags.length,tags:tags.join(', '),group:note||'',moveOf:gid}])});
+ if(moving.length&&p)it.push(['grazing',{id:gid,date,pasture:p,action:'Moved in',head:moving.length,tags:moving.map(a=>a.tag).join(', '),group:note||''}]);return {it,n:moving.length}}
+function moveDlg(mv){const t=today();
+ openDlg(`<form id="mvf"><div class="dh"><h3 style="margin:0">Move ${mv.length} head to a pasture</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db">
+ <p style="margin-top:0">${mv.slice(0,12).map(a=>chip(a.tag)).join(' ')}${mv.length>12?` <span class="pill">+${mv.length-12} more</span>`:''}</p>
+ <div class="form"><label><span>Move to *</span><select id="mv-p">${pastureNames().map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label><span>Date moved *</span><input type="date" id="mv-d" value="${t}" max="${addDays(t,60)}"></label><label class="wide"><span>Group / note</span><input id="mv-n" placeholder="e.g. Cow-calf pairs to summer grass"></label></div>
+ <p class="note">Set the date they actually went in — it can be in the past. You can change it later from the grazing log on the Pastures page, and bull exposure dates follow.</p><p class="warn" id="mv-err"></p></div>
+ <div class="df"><button class="btn p">Move</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ $('#mvf').onsubmit=async e=>{e.preventDefault();const p=$('#mv-p').value,d=$('#mv-d').value;if(!p||!pd(d)){$('#mv-err').textContent='Pick a pasture and a date.';return}
+  const{it,n}=moveItems(mv,p,d,$('#mv-n').value.trim());if(!n){$('#mv-err').textContent=`They are already in ${p}.`;return}closeDlg();UI.sel.clear();await bulk(it,'Moving');
+  toast(`${n} head moved to ${p} on ${dshort(d)}.${it.some(x=>x[0]==='breeding')?' Bull exposure updated.':''}`)}}
+/* when a move's date is edited, update everything that move created */
+function moveDateItems(g,nd){const root=g.moveOf||g.id;const od=g.date;const it=[];if(!pd(nd)||nd===od)return it;
+ S.grazing.filter(x=>x.id!==g.id&&(x.id===root||x.moveOf===root)).forEach(x=>it.push(['grazing',{...x,date:nd}]));
+ const inRec=S.grazing.find(x=>x.id===root);const tags=healthTags({tag:(inRec||g).tags});const dest=(inRec||g).pasture;
+ S.animals.filter(a=>tags.includes(a.tag)&&a.pasture===dest&&(a.pastureDate===od||!a.pastureDate)).forEach(a=>it.push(['animals',{...a,pastureDate:nd}]));
+ S.breeding.forEach(b=>{if(b.moveId===root){const ex=S.exposures.find(x=>x.id===b.exposureId);it.push(['breeding',{...b,date:ex&&nd<ex.dateIn?ex.dateIn:nd}])}else if(b.endMoveId===root)it.push(['breeding',{...b,exposureEnd:nd}])});
+ return it}
+function sireFor(dam,cdate){if(!dam||!pd(cdate))return null;const conc=addDays(cdate,-283);const br=S.breeding.filter(b=>b.cow===dam&&b.result!=='Open'&&b.sire);
+ const ai=br.filter(b=>b.method!=='Natural'&&Math.abs(diff(b.date,conc))<=10).sort((a,b)=>Math.abs(diff(a.date,conc))-Math.abs(diff(b.date,conc)))[0];
+ if(ai)return {sire:ai.sire,rec:ai,why:`${ai.method} breeding on ${dshort(ai.date)}`};
+ const nat=br.filter(b=>b.method==='Natural'&&diff(b.date,conc)>=-10&&diff(conc,b.exposureEnd||today())>=-10);const sires=[...new Set(nat.map(b=>b.sire))];
+ if(sires.length===1){const b=nat[0];const ex=S.exposures.find(x=>x.id===b.exposureId);return {sire:b.sire,rec:b,why:`bull exposure${ex?' in '+ex.pasture:''}, ${dshort(b.date)} – ${b.exposureEnd?dshort(b.exposureEnd):'now'}`}}
+ if(sires.length>1)return {sire:'',multi:sires,why:''};return null}
+function calvSire(){const f=$('#frm');if(!f||f.dataset.col!=='calving')return;const si=$('#f_sire'),n=$('#sirenote');const s=sireFor($('#f_dam').value.trim(),$('#f_date').value);
+ if(si&&(!si.value||si.dataset.auto==='1')){si.value=s?.sire||'';si.dataset.auto=s?.sire?'1':''}
+ if(n){n.className=s?.multi?'warn':'ok';n.textContent=s?.sire&&si.value===s.sire?`Sire ${s.sire} filled in from ${s.why}.`:s?.multi?`More than one bull was with this cow when she conceived: ${s.multi.join(', ')}. Pick the sire if you know it.`:''}}
+function relation(bull,cow){const b=A.get(bull),c=A.get(cow);if(!b||!c)return '';const d=A.get(c.dam),s=A.get(c.sire);
+ if(c.sire===bull)return 'his daughter';if(b.dam===cow)return 'his dam';if(d?.sire===bull||s?.sire===bull)return 'his granddaughter';
+ if(c.sire&&c.sire===b.sire)return 'his half-sister (same sire)';if(c.dam&&c.dam===b.dam)return 'his half-sister (same dam)';return ''}
+function turnoutDlg(bullTag){const bulls=S.animals.filter(a=>a.status==='Active'&&a.type==='Bull');const ps=pastureNames();
+ if(!bulls.length||!ps.length){openDlg(`<div class="dh"><h3 style="margin:0">Turn out a bull</h3><button class="btn s" data-act="close">✕</button></div><div class="db"><p>${!bulls.length?'Add your bulls on the Herd page first (class: Bull).':'Add your pastures on the Pastures page first.'}</p></div><div class="df"><button class="btn" data-act="close">Close</button></div>`);return}
+ const fem=p=>S.animals.filter(a=>exposable(a)&&a.pasture===p).length;const defP=[...ps].sort((a,b)=>fem(b)-fem(a))[0];
+ openDlg(`<form id="tof"><div class="dh"><h3 style="margin:0">Turn out a bull</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db">
+ <p class="note" style="margin-top:0">Every cow and heifer in the pasture gets a natural-service breeding record with this bull. Females you move in or out later are added or closed off automatically, and their calves’ sire is filled in from these records.</p>
+ <div class="form"><label><span>Bull *</span><select id="to-bull">${bulls.map(b=>`<option value="${esc(b.tag)}" ${b.tag===bullTag?'selected':''}>${esc(b.tag)}${b.name?' · '+esc(b.name):''}${b.breed?' · '+esc(b.breed):''}</option>`).join('')}</select></label>
+ <label><span>Pasture *</span><select id="to-pas">${ps.map(p=>`<option ${p===defP?'selected':''}>${esc(p)}</option>`).join('')}</select></label>
+ <label><span>Date turned in *</span><input type="date" id="to-date" value="${today()}"></label></div>
+ <div id="to-list" style="margin-top:16px"></div><p class="warn" id="to-err"></p></div>
+ <div class="df"><button class="btn p" id="to-go">Turn out bull</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ toList();$('#tof').onsubmit=e=>{e.preventDefault();doTurnout()}}
+function toList(){const bull=$('#to-bull').value,p=$('#to-pas').value;const cows=S.animals.filter(a=>exposable(a)&&a.pasture===p).sort((a,b)=>a.tag.localeCompare(b.tag,undefined,{numeric:true}));
+ const other=S.exposures.filter(x=>!x.dateOut&&x.pasture===p&&x.bull!==bull);const already=S.exposures.find(x=>!x.dateOut&&x.bull===bull);
+ $('#to-list').innerHTML=`${already?`<p class="warn">${esc(bull)} is already out in ${esc(already.pasture)} since ${dshort(already.dateIn)}. Turning him out here pulls him from there on this date.</p>`:''}${other.length?`<p class="warn">${other.map(x=>esc(x.bull)).join(', ')} is already with these cows, so this becomes a multi-sire pasture. Calves conceived while both bulls were in will need their sire picked by hand.</p>`:''}
+ <b>${cows.length} females in ${esc(p)}</b>${cows.length?` <button type="button" class="btn s" data-act="toAll">Select all</button> <button type="button" class="btn s" data-act="toNone">None</button>`:''}
+ <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:6px 12px;margin-top:8px">${cows.map(c=>{const r=relation(bull,c.tag);return `<label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" data-tox="${esc(c.tag)}" ${r?'':'checked'}>${chip(c.tag)} <span class="${r?'warn':'muted'}" style="font-size:14px">${esc(r?'⚠ '+r:c.type)}</span></label>`}).join('')||'<p class="muted">No cows or heifers are in this pasture. Move them here from the Herd page, or turn the bull out anyway and they’ll be added as they arrive.</p>'}</div>
+ ${cows.some(c=>relation(bull,c.tag))?'<p class="warn" style="font-size:14px">Related females are unticked. Sort them off before turnout, or tick them if they stay.</p>':''}`}
+async function doTurnout(){const bull=$('#to-bull').value,p=$('#to-pas').value,date=$('#to-date').value;if(!bull||!p||!pd(date)){$('#to-err').textContent='Pick a bull, a pasture and a date.';return}
+ const cows=[...document.querySelectorAll('[data-tox]:checked')].map(i=>i.dataset.tox);const it=[];
+ S.exposures.filter(x=>!x.dateOut&&x.bull===bull).forEach(x=>it.push(...pullItems(x,date)));
+ const ex={id:uid(),bull,pasture:p,dateIn:date,dateOut:''};it.push(['exposures',ex]);
+ cows.forEach(c=>it.push(['breeding',{id:uid(),cow:c,method:'Natural',date,sire:bull,result:'Pending',exposureId:ex.id,notes:`Bull exposure in ${p}`}]));
+ const b=A.get(bull);it.push(['animals',{...b,pasture:p}]);it.push(['grazing',{id:uid(),date,pasture:p,action:'Moved in',head:1,group:`Bull ${bull} turned out with ${cows.length} females`}]);
+ closeDlg();await bulk(it,'Turning out');toast(`${bull} is out with ${cows.length} females in ${p}.`)}
+function pullItems(x,date,toP){const it=[['exposures',{...x,dateOut:date}]];S.breeding.filter(b=>b.exposureId===x.id&&!b.exposureEnd).forEach(b=>it.push(['breeding',{...b,exposureEnd:date}]));
+ if(toP!==undefined){const b=A.get(x.bull);if(b)it.push(['animals',{...b,pasture:toP}]);it.push(['grazing',{id:uid(),date,pasture:x.pasture,action:'Moved out',head:1,group:`Bull ${x.bull} pulled`}])}return it}
+function pullDlg(id){const x=S.exposures.find(e=>e.id===id);if(!x)return;
+ openDlg(`<form id="pf"><div class="dh"><h3 style="margin:0">Pull ${esc(x.bull)} from ${esc(x.pasture)}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db">
+ <p>Out since ${dshort(x.dateIn)} with ${new Set(S.breeding.filter(b=>b.exposureId===x.id).map(b=>b.cow)).size} females. Pulling ends their exposure on this date, which sets when they’re ready for preg check.</p>
+ <div class="form"><label><span>Date pulled</span><input type="date" id="pf-date" value="${today()}"></label><label><span>Move bull to</span><select id="pf-to"><option value="">No pasture</option>${pastureNames().map(p=>`<option ${p===x.pasture?'':''}>${esc(p)}</option>`).join('')}</select></label></div></div>
+ <div class="df"><button class="btn p">Pull bull</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ $('#pf').onsubmit=async e=>{e.preventDefault();const d=$('#pf-date').value||today();closeDlg();await bulk(pullItems(x,d,$('#pf-to').value),'Saving');toast(`${x.bull} pulled on ${dshort(d)}.`)}}
+function exposurePanel(){const open=S.exposures.filter(x=>!x.dateOut).sort((a,b)=>a.dateIn>b.dateIn?1:-1);const done=S.exposures.filter(x=>x.dateOut).sort((a,b)=>a.dateIn<b.dateIn?1:-1).slice(0,6);
+ const n=x=>new Set(S.breeding.filter(b=>b.exposureId===x.id).map(b=>b.cow)).size;const calves=x=>S.calving.filter(c=>c.sire===x.bull&&sireFor(c.dam,c.date)?.rec?.exposureId===x.id).length;
+ return `<div class="card" style="margin-bottom:18px"><div class="head" style="margin:0 0 8px"><div><h3 style="margin:0">Bulls with cows</h3><p class="note" style="margin:2px 0 0">Turn a bull into a pasture and every female there is exposed to him. Calving sires are filled in from these dates.</p></div><button class="btn p" data-act="turnout">Turn out bull</button></div>
+ ${open.length?`<ul class="alerts">${open.map(x=>`<li>${chip(x.bull)} <b>${esc(x.pasture)}</b> <span class="muted">since ${dshort(x.dateIn)} · ${diff(x.dateIn,today())} days · ${n(x)} females</span><button class="btn s" data-act="pull" data-id="${esc(x.id)}" style="margin-left:auto">Pull bull</button></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">No bulls out right now.</p>'}
+ ${done.length?`<details style="margin-top:10px"><summary class="muted">Past exposures</summary><ul class="alerts">${done.map(x=>`<li>${chip(x.bull)} ${esc(x.pasture)} <span class="muted">${dshort(x.dateIn)} – ${dshort(x.dateOut)} · ${n(x)} females · ${calves(x)} calves so far</span></li>`).join('')}</ul></details>`:''}</div>`}
+
+/* ---------- pedigree ---------- */
+function pedigree(tag){const gen=[[tag]];for(let g=1;g<4;g++){gen[g]=[];gen[g-1].forEach(t=>{const a=t&&A.get(t);if(!a)gen[g].push(undefined,undefined);else gen[g].push(a.sire||null,a.dam||null)})}
+ const box=(t,role)=>{if(t===undefined)return '';const a=t&&A.get(t);const sub=a?[a.name,a.breed,a.dob?yr(a.dob):''].filter(Boolean).join(' · '):t?'Not in records':'';
+  return `${role?`<small>${role}</small>`:''}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${t?(a?chip(t):`<span class="pill">${esc(t)}</span>`):'<span class="muted">Unknown</span>'}${sub?`<span class="pnm">${esc(sub)}</span>`:''}</div>`};
+ const lbl=['','Sire / dam','Grandparents','Great-grandparents'];let h='';
+ gen.forEach((arr,g)=>{const span=8/arr.length;arr.forEach((t,i)=>{const role=g===0?'':(i%2===0?'Sire':'Dam');if(t!==undefined)h+=`<div class="pn ${g===0?'p0':i%2===0?'ps':'pd'}" style="grid-column:${g+1};grid-row:${i*span+1}/span ${span}">${box(t,role)}</div>`})});
+ const known=gen.slice(1).flat().filter(Boolean).length;
+ return `<div class="scroll"><div class="ped">${h}</div></div><p class="note">${known} of 14 ancestors recorded. Click a tag to open that animal. To fill in an AI sire’s or outside animal’s parents, add it in Herd with status “Reference (not in herd)”.</p>`}
+
+/* ---------- animal picker (dropdown for tag fields) ---------- */
+function pickList(col,k){const act=S.animals.filter(a=>a.status==='Active');const lab=a=>[a.name,a.type,a.pasture].filter(Boolean).join(' · ');
+ const mk=l=>l.map(a=>({v:a.tag,l:lab(a)})).sort((a,b)=>String(a.v).localeCompare(String(b.v),undefined,{numeric:true}));
+ if(k==='cow'||k==='dam')return mk(act.filter(a=>isF(a)&&!isCalfClass(a)));
+ if(k==='sire'){const bulls=act.filter(a=>a.type==='Bull');const have=new Set(bulls.map(a=>a.tag));
+  const other=[...new Set([...S.breeding,...S.calving,...S.animals].map(r=>r.sire).filter(s=>s&&!have.has(s)))].sort().map(s=>({v:s,l:A.get(s)?lab(A.get(s)):'AI / outside sire'}));return [...mk(bulls),...other]}
+ return mk(act)}
+let CB=null;
+function cbOpen(inp){const box=inp.parentElement.querySelector('.cl');const multi=inp.dataset.multi==='1';const all=pickList(inp.dataset.col,inp.dataset.combo);
+ const parts=inp.value.split(',');const q=norm(multi?parts[parts.length-1]:inp.value);const chosen=new Set(multi?healthTags({tag:inp.value}):[inp.value.trim()]);
+ const items=all.filter(o=>!q||norm(o.v).includes(q)||norm(o.l).includes(q)).slice(0,300);CB={inp,box,items,idx:-1,multi};
+ box.innerHTML=items.length?items.map((o,i)=>`<div role="option" data-ci="${i}" class="${chosen.has(o.v)?'sel':''}"><span class="tag">${esc(o.v)}</span><span>${esc(o.l)}</span></div>`).join('')
+  :`<p class="muted" style="padding:10px 12px;margin:0">${all.length?'No match. What you typed will be saved as written.':'No animals in the herd yet. Add them on the Herd page, or type a tag.'}</p>`;
+ box.hidden=false;inp.setAttribute('aria-expanded','true')}
+function cbClose(){if(!CB)return;CB.box.hidden=true;CB.inp.setAttribute('aria-expanded','false');CB=null}
+function cbPick(i){const o=CB?.items[i];if(!o)return;const inp=CB.inp;
+ if(CB.multi){const parts=inp.value.split(',');const done=healthTags({tag:parts.slice(0,-1).join(',')});const last=parts[parts.length-1].trim();if(last&&A.get(last)&&!done.includes(last))done.push(last);
+  const at=done.indexOf(o.v);at>=0?done.splice(at,1):done.push(o.v);inp.value=done.length?done.join(', ')+', ':'';cbOpen(inp);inp.focus()}
+ else{inp.value=o.v;cbClose();inp.dispatchEvent(new Event('change',{bubbles:true}))}}
+function cbMove(n){if(!CB||!CB.items.length)return;CB.idx=(CB.idx+n+CB.items.length)%CB.items.length;CB.box.querySelectorAll('[data-ci]').forEach((d,i)=>{d.classList.toggle('on',i===CB.idx);if(i===CB.idx)d.scrollIntoView({block:'nearest'})})}
+function grpTags(g){const act=S.animals.filter(a=>a.status==='Active');
+ const f={cows:a=>['Cow','Bred heifer'].includes(a.type),heifers:a=>a.type==='Replacement heifer',calves:a=>isCalfClass(a),bulls:a=>a.type==='Bull',all:()=>true}[g]||(a=>g.startsWith('p:')?a.pasture===g.slice(2):g.startsWith('x:')&&(a.pasture||'')!==g.slice(2));return act.filter(f).map(a=>a.tag)}
+/* the list opens only when the field is clicked or tapped, when typing, or with the down arrow; not just because a form put the cursor there */
+document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset?.combo===undefined)return;if(t.dataset.multi==='1'&&t.value.trim()&&!/,\s*$/.test(t.value))t.value+=', '});
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset?.combo===undefined)return;if(!CB||CB.inp!==t)cbOpen(t)});
+document.addEventListener('focusout',e=>{if(e.target.dataset?.combo!==undefined)setTimeout(()=>{if(CB&&document.activeElement!==CB.inp)cbClose()},150)});
+document.addEventListener('input',e=>{if(e.target.dataset?.combo!==undefined){e.target.dataset.auto='';cbOpen(e.target)}});
+document.addEventListener('mousedown',e=>{if(e.target.closest('[data-cbtn]')){e.preventDefault();return}const o=e.target.closest('[data-ci]');if(o&&CB){e.preventDefault();cbPick(+o.dataset.ci)}});
+document.addEventListener('keydown',e=>{const t=e.target;if(t.dataset?.combo===undefined)return;
+ if(e.key==='ArrowDown'){e.preventDefault();if(!CB)cbOpen(t);cbMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();cbMove(-1)}
+ else if(e.key==='Enter'&&CB&&CB.idx>=0){e.preventDefault();cbPick(CB.idx)}else if(e.key==='Escape'&&CB){e.preventDefault();e.stopPropagation();cbClose()}});
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag],[data-add],[data-addfor],[data-edit],[data-act],[data-sort],[data-csv],[data-done],[data-pick],[data-imp],[data-cbtn],[data-grp],[data-pickall]');if(!el)return;const d=el.dataset;
+ if(d.imp){importDlg(d.imp);return}
+ if(d.cbtn){const inp=document.getElementById(d.cbtn);if(CB&&CB.inp===inp&&!CB.box.hidden)cbClose();else{if(document.activeElement!==inp)inp.focus();cbOpen(inp)}return}
+ if(d.grp){const inp=$('#f_tag');if(!inp)return;const g=d.grp==='pas'?$('#grp-m').value+':'+$('#grp-p').value:d.grp;const add=g==='clear'?null:grpTags(g);const cur=d.grp==='clear'?[]:healthTags({tag:inp.value});
+  inp.value=add?[...new Set([...cur,...add])].join(', '):'';toast(add?(add.length?`Added ${add.length} head.`:'No active animals in that group.'):'Cleared.');return}
+ if(d.done!==undefined){const r=S.tasks.find(x=>x.id===d.done);if(r){e.stopPropagation();await put('tasks',{...r,done:el.checked?'Yes':'No'})}return}
+ if(d.pickall!==undefined){e.stopPropagation();selAllShown(el.checked);return}
+ if(d.pick!==undefined){e.stopPropagation();el.checked?UI.sel.add(d.pick):UI.sel.delete(d.pick);selSync();return}
+ if(d.tag){e.stopPropagation();animalDetail(d.tag);return}
+ if(d.sort){const[c,i]=d.sort.split(':');const st=UI.sort[c];UI.sort[c]={i:+i,d:st&&st.i===+i?-st.d:(c==='animals'?1:-1)};render();return}
+ if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':''});return}
+ if(d.addfor){openForm(d.addfor,null,{...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
+ if(d.edit){const[c,id]=d.edit.split(':');const r=S[c].find(x=>x.id===id);if(!r)return;if(c==='animals'&&!el.matches('button')){animalDetail(r.tag);return}openForm(c,r);return}
+ if(d.csv){dl(d.csv+'.csv',csv(d.csv),'text/csv');return}
+ const a=d.act;
+ if(a==='close')closeDlg();
+ else if(a==='moveSel')moveDlg(S.animals.filter(x=>UI.sel.has(x.id)));
+ else if(a==='moveP'){const mv=S.animals.filter(x=>x.status==='Active'&&x.pasture===d.p);if(mv.length)moveDlg(mv);else toast('No active animals in '+d.p+'.')}
+ else if(a==='turnout')turnoutDlg(d.bull||'');
+ else if(a==='turnoutP'){turnoutDlg('');const s=$('#to-pas');if(s){s.value=d.p;toList()}}
+ else if(a==='pull')pullDlg(d.id);
+ else if(a==='toAll'||a==='toNone')document.querySelectorAll('[data-tox]').forEach(i=>i.checked=a==='toAll');
+ else if(a==='linkSires'){const it=[];let multi=0;S.calving.filter(c=>!c.sire).forEach(c=>{const s=sireFor(c.dam,c.date);if(s?.sire){it.push(['calving',{...c,sire:s.sire}]);const calf=A.get(c.calf);if(calf&&!calf.sire)it.push(['animals',{...calf,sire:s.sire}])}else if(s?.multi)multi++});
+  if(!it.length){toast(multi?`${multi} calvings had more than one possible bull; pick those by hand.`:'No calvings with a blank sire could be matched to breeding records.');return}await bulk(it,'Linking');toast(`Filled in ${it.filter(x=>x[0]==='calving').length} sires.${multi?` ${multi} had more than one possible bull.`:''}`)}
+ else if(a==='impPaste'){const v=$('#imp-paste').value;if(!v.trim()){$('#imp-err').textContent='Paste some cells first, or choose a file.';return}impLoad(v)}
+ else if(a==='impBack')importDlg(IMP.col);
+ else if(a==='impGo')await impGo();
+ else if(a==='impTpl')impTemplate(IMP.col);
+ else if(a==='del'){const r=S[d.col].find(x=>x.id===d.id);closeDlg();await remove(d.col,d.id);toast(`${SCH[d.col].one} deleted.`,()=>put(d.col,r))}
+ else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
+ else if(a==='selClear'){UI.sel.clear();render()}
+ else if(a==='selAll')selAllShown(true);
+ else if(a==='selHealth'||a==='selWeigh'){const tags=S.animals.filter(x=>UI.sel.has(x.id)).map(x=>x.tag);if(a==='selHealth')openForm('health',null,{tag:tags.join(', '),date:today()});else weighMany(tags)}
+ else if(a==='showPasture'){UI.herd={status:'Active',type:'',pasture:d.p};location.hash='herd'}
+ else if(a==='saveFarm'){const v=$('#farmName').value.trim()||'Cow-Calf Records';await put('settings',{...(S.settings.find(s=>s.id==='farm')||{}),id:'farm',name:v});toast('Saved.')}
+ else if(a==='quick')quickDlg();
+ else if(a==='gaReload'){await gaLoad();toast(GA.err||'Reloaded from your Google Sheet.')}
+ else if(a==='connEdit')showConnect();
+ else if(a==='connCancel'){document.body.classList.remove('connecting');setMode();render()}
+ else if(a==='gsLink')await gsLink();
+ else if(a==='gsPush')await gsPushAll();
+ else if(a==='gsPull')await gsPullCheck();
+ else if(a==='gsPullGo')await gsPullGo();
+ else if(a==='gsUnlink')await gsUnlink();
+ else if(a==='exportJson')dl(`cattle-records-${today()}.json`,backup(),'application/json');
+ else if(a==='copyJson')copy(backup());
+ else if(a==='pushLocal'){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');const it=[];NAMES.forEach(n=>(j[n]||[]).forEach(r=>r&&r.id&&it.push([n,r])));await bulk(it,'Adding');localStorage.removeItem(LS);toast(it.length+' records added.')}catch(e){toast('Could not read this browser’s records.')}}
+ else if(a==='sample'){if(S.animals.length){openDlg(`<div class="dh"><h3 style="margin:0">Add the sample herd?</h3></div><div class="db"><p>You already have ${S.animals.length} animals. The sample adds about 90 more animals plus their records alongside yours, which will mix up your reports.</p></div><div class="df"><button class="btn p" data-act="sampleGo">Add anyway</button><button class="btn" data-act="close">Cancel</button></div>`);return}await loadSample()}
+ else if(a==='sampleGo'){closeDlg();await loadSample()}
+ else if(a==='eraseAsk')openDlg(`<div class="dh"><h3 style="margin:0">Erase every record?</h3></div><div class="db"><p>This deletes all ${NAMES.reduce((s,k)=>s+S[k].length,0)} records — animals, calvings, health, money, everything. It can’t be undone. Download a backup first if you might want them.</p></div><div class="df"><button class="btn d" data-act="eraseGo">Erase everything</button><button class="btn" data-act="close">Cancel</button></div>`);
+ else if(a==='eraseGo'){closeDlg();const it=NAMES.flatMap(n=>S[n].map(r=>[n,r.id]));if(db){let k=0;for(let i=0;i<it.length;i+=6){await Promise.all(it.slice(i,i+6).map(([n,id])=>retry(()=>db.collection(n).doc(id).delete()).catch(()=>{})));k+=6;$('#mode').textContent=`Erasing ${Math.min(k,it.length)}/${it.length}`}setMode()}if(GAS)gaQueue(GA_COLS.flatMap(n=>S[n].map(r=>({op:'rm',c:n,id:r.id}))));const keepGs=S.settings.find(s=>s.id==='gsheet');NAMES.forEach(n=>S[n]=[]);if(keepGs&&db)await put('settings',keepGs,1);saveLocal();GS_COLS.forEach(gsDirty);render();toast('All records erased.')}
+});
+function weighMany(tags){const t=today();openDlg(`<form id="wf"><div class="dh"><h3 style="margin:0">Weigh ${tags.length} animals</h3><button type="button" class="btn s" data-act="close">✕</button></div><div class="db"><div class="form"><label><span>Date</span><input type="date" id="wd" value="${t}"></label><label><span>Kind</span><select id="wk">${SCH.weights.f[3][3].map(x=>`<option>${x}</option>`).join('')}</select></label></div>
+ <div class="scroll" style="margin-top:12px"><table><tbody>${tags.map((g,i)=>`<tr><td>${chip(g)}</td><td><input type="number" step="any" inputmode="decimal" data-w="${esc(g)}" placeholder="lb" aria-label="Weight for ${esc(g)}"></td></tr>`).join('')}</tbody></table></div></div><div class="df"><button class="btn p">Save weights</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ $('#wf').onsubmit=async e=>{e.preventDefault();const d=$('#wd').value||t,k=$('#wk').value;const it=[...document.querySelectorAll('[data-w]')].filter(i=>i.value!=='').map(i=>['weights',{id:uid(),tag:i.dataset.w,date:d,kind:k,weight:num(i.value)}]);closeDlg();await bulk(it,'Saving');toast(it.length+' weights saved.')}}
+document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith('q-')){const c=id.slice(2);UI.q[c]=e.target.value;c==='animals'?fillHerd():fillList(c)}});
+document.addEventListener('change',async e=>{const t=e.target,id=t.id||'';
+ if(t.dataset.map!==undefined){const j=+t.dataset.map;if(t.value)IMP.map=IMP.map.map((k,i)=>i!==j&&k===t.value?'':k);IMP.map[j]=t.value;if(t.value)document.querySelectorAll('[data-map]').forEach(s=>{if(+s.dataset.map!==j&&s.value===t.value)s.value=''});impSum();return}
+ if(id==='to-bull'||id==='to-pas'){toList();return}
+ if(t.closest('#frm')?.dataset.col==='calving'&&(t.name==='dam'||t.name==='date')){calvSire();return}
+ if(['imp-type','imp-pas','imp-org','imp-dup'].includes(id)){IMP.opt[{'imp-type':'type','imp-pas':'pasture','imp-org':'origin','imp-dup':'dup'}[id]]=t.value;impSum();return}
+ if(id==='imp-file'&&t.files[0]){const file=t.files[0];try{let text;if(/\.xlsx?$/i.test(file.name)){$('#imp-err').textContent='Reading Excel file…';const X=await loadXL();const wb=X.read(await file.arrayBuffer(),{type:'array'});text=X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{blankrows:false})}else text=await file.text();impLoad(text)}catch(err){$('#imp-err').textContent='Could not read that file. In Excel, use File › Save As › CSV, or copy the cells and paste them here.'}t.value='';return}
+ if(id.startsWith('y-')){const c=id.slice(2);UI.yr[c]=t.value;c==='finance'?render():fillList(c)}
+ else if(id.startsWith('hf-')){UI.herd[id.slice(3)]=t.value;UI.sel.clear();render()}
+ else if(id==='season'){UI.season=+t.value;render()}
+ else if(id==='ryr'){UI.ryr=+t.value;render()}
+ else if(id.startsWith('cr-')){UI.cr[id.slice(3)]=t.type==='checkbox'?t.checked:t.value;render()}
+ else if(id==='imp'&&t.files[0]){try{const j=JSON.parse(await t.files[0].text());const it=[];NAMES.forEach(n=>(Array.isArray(j[n])?j[n]:[]).forEach(r=>{if(r&&typeof r==='object'){r.id=String(r.id||uid());it.push([n,r])}}));if(!it.length)throw 0;await bulk(it,'Restoring');toast(it.length+' records restored.')}catch(err){toast('That file is not a backup from this app.')}t.value=''}});
+addEventListener('hashchange',()=>{UI.sel.clear();render();scrollTo(0,0)});
+
+/* ---------- sample herd ---------- */
+async function loadSample(){let s=7;const R=()=>(s=s*16807%2147483647)/2147483647;const ri=(a,b)=>Math.floor(a+R()*(b-a+1));const pick=a=>a[Math.floor(R()*a.length)];
+ const it=[],add=(c,r)=>{r.id=r.id||uid();it.push([c,r]);return r};const Y0=new Date().getFullYear()-1,Y1=Y0+1;
+ [['North Creek',160,'Native & brome','Creek',45],['Home Trap',40,'Smooth brome','Tank',30],['South Hill',220,'Native bluestem','Pond',55],['Calving Lot',12,'Hay lot','Hydrant',40]].forEach(([name,acres,forage,water,capacity])=>add('pastures',{name,acres,forage,water,capacity}));
+ add('animals',{tag:'B1',name:'Rocky',sex:'Male',type:'Bull',status:'Active',breed:'Angus',dob:`${Y0-4}-03-02`,pasture:'Home Trap',origin:'Purchased',purchaseDate:`${Y0-3}-02-20`,purchasePrice:6500});
+ add('animals',{tag:'B2',name:'Duke',sex:'Male',type:'Bull',status:'Active',breed:'Hereford',dob:`${Y0-3}-03-15`,pasture:'Home Trap',origin:'Purchased',purchaseDate:`${Y0-2}-03-01`,purchasePrice:5800});
+ const AI='AI sire A-207';const cows=[];for(let i=1;i<=30;i++){const b=pick(['Angus','Angus','Black baldy','SimAngus','Hereford']);cows.push(add('animals',{tag:String(100+i),name:i%7===0?pick(['Daisy','Pearl','Rosie','Mabel','Hazel']):'',sex:'Female',type:'Cow',status:'Active',breed:b,color:b==='Hereford'?'Red, white face':b==='Black baldy'?'Black, white face':'Black',dob:`${ri(Y0-11,Y0-2)}-0${ri(2,4)}-${String(ri(1,28)).padStart(2,'0')}`,pasture:pick(['North Creek','South Hill']),origin:i>24?'Purchased':'Raised'}))}
+ cows[3].dob=`${Y0-12}-03-11`;let fin=[];const keep=[];
+ const op=cows.filter((c,i)=>(i+1)%13===0&&yr(c.dob)<=Y0-2);
+ [Y0,Y1].forEach((Y,yi)=>{let n=1;if(yi===1)op.forEach(c=>{c.status='Culled';c.disposalDate=`${Y0}-11-08`;c.disposalPrice=1450;c.disposalReason='Open at preg check';add('breeding',{cow:c.tag,method:'Natural',date:`${Y0}-05-25`,exposureEnd:`${Y0}-07-25`,sire:'B1',checkDate:`${Y0}-09-18`,result:'Open'})});
+  cows.forEach(c=>{if(c.status!=='Active'||yr(c.dob)>Y-2)return;const sire=R()<.35?AI:R()<.6?'B1':'B2';
+  const date=addDays(`${Y}-02-12`,Math.floor(Math.pow(R(),1.6)*70));const sex=R()<.5?'Heifer':'Bull';const tag=`${String(Y).slice(2)}${String(n).padStart(2,'0')}`;const bw=ri(62,92)+(sex==='Bull'?4:0);
+  const hard=R()<.08,lost=c.tag==='112'&&yi===1;const ease=hard?EASE[ri(1,2)]:EASE[0];
+  add('breeding',{cow:c.tag,method:sire===AI?'AI':'Natural',date:addDays(date,-283),sire,checkDate:`${Y-1}-09-18`,result:'Bred',fetalAge:diff(addDays(date,-283),`${Y-1}-09-18`)});
+  add('calving',{dam:c.tag,date,calf:tag,sex,bw,ease,vigor:hard?'Slow':'Good',sire,outcome:lost?'Died after birth':'Alive',notes:lost?'Weak at birth, died day 2':''});
+  const ww=Y===Y1?`${Y}-10-20`:`${Y}-10-15`;const age=diff(date,ww);const wt=lost?0:Math.round(bw+age*(1.95+R()*.6)*(sex==='Bull'?1.07:1));
+  const calfSex=sex==='Heifer'?'Female':'Male';let status='Active',type=sex==='Heifer'?'Heifer calf':'Steer';
+  if(!lost)add('weights',{tag,date:ww,weight:wt,kind:'Weaning',bcs:''});
+  if(Y===Y0&&!lost){if(sex==='Heifer'&&keep.length<6&&wt>520){keep.push(tag);type='Bred heifer'}else{status='Sold';fin.push([tag,wt])}}
+  add('animals',{tag,sex:calfSex,type,status:lost?'Died':status,dob:date,dam:c.tag,sire,breed:c.breed,pasture:type==='Bred heifer'?'South Hill':status==='Active'?'Home Trap':'',origin:'Raised',disposalDate:lost?addDays(date,2):status==='Sold'?`${Y}-11-08`:'',disposalPrice:status==='Sold'?Math.round(wt*(sex==='Heifer'?2.95:3.25)):'',disposalReason:lost?'Weak calf':status==='Sold'?'Sale barn':''});
+  if(Y===Y1&&!lost)add('health',{tag,date:`${Y}-04-20`,kind:'Vaccination',product:'7-way clostridial',dose:'2 mL',route:'SQ',withdrawal:21,reason:'Branding & calf processing',by:'Crew'});
+  n++})});
+ const herd=cows.filter(c=>c.status==='Active').map(c=>c.tag).concat(keep);
+ const exN=add('exposures',{bull:'B1',pasture:'North Creek',dateIn:`${Y1}-05-25`,dateOut:`${Y1}-07-25`}),exS=add('exposures',{bull:'B2',pasture:'South Hill',dateIn:`${Y1}-05-25`,dateOut:`${Y1}-07-25`});
+ const pas=t=>it.find(([c,r])=>c==='animals'&&r.tag===t)?.[1]?.pasture;
+ herd.forEach(t=>{const ex=pas(t)==='North Creek'?exN:exS;const ai=R()<.4;const aiDate=`${Y1}-05-${String(ri(8,12)).padStart(2,'0')}`;const open=t==='117'||R()<.05;const took=ai&&!open&&R()<.62;
+  const conc=took?aiDate:addDays(`${Y1}-05-25`,Math.floor(R()*55));const fa=open?'':diff(conc,`${Y1}-09-18`);
+  if(ai)add('breeding',{cow:t,method:'AI',date:aiDate,sire:AI,tech:'Vet clinic',checkDate:`${Y1}-09-18`,result:took?'Bred':'Open',fetalAge:took?fa:''});
+  add('breeding',{cow:t,method:'Natural',date:`${Y1}-05-25`,exposureEnd:`${Y1}-07-25`,sire:ex.bull,checkDate:`${Y1}-09-18`,result:open?'Open':'Bred',fetalAge:fa,exposureId:ex.id,notes:'Bull exposure in '+ex.pasture+(took?' (settled to AI)':'')})});
+ const tod=today();add('health',{tag:herd.join(', '),date:addDays(tod,-40),kind:'Deworming',product:'Pour-on ivermectin',dose:'1 mL/22 lb',route:'Pour-on',withdrawal:48,reason:'Fall processing',by:'Crew'});
+ add('health',{tag:herd.join(', '),date:`${Y1}-04-25`,kind:'Vaccination',product:'MLV BVD/IBR/PI3/BRSV',dose:'2 mL',route:'SQ',withdrawal:21,reason:'Pre-breeding'});
+ add('health',{tag:`${String(Y1).slice(2)}07`,date:addDays(tod,-10),kind:'Treatment',product:'Oxytetracycline LA',dose:'20 mL',route:'SQ',withdrawal:28,reason:'Pinkeye',by:'Owner',cost:18});
+ add('health',{tag:'104',date:`${Y1}-07-14`,kind:'Hoof / foot',product:'Foot rot treatment',route:'IM',withdrawal:0,reason:'Foot rot, left hind',cost:35});
+ herd.slice(0,12).forEach(t=>add('weights',{tag:t,date:`${Y1}-09-18`,weight:ri(1150,1420),kind:'Routine',bcs:ri(5,6)}));
+ const calfInc=sum(it.filter(([c,r])=>c==='animals'&&r.status==='Sold').map(([,r])=>r.disposalPrice));
+ [[`${Y0}-11-08`,'Income','Calf sales',calfInc,`${fin.length} calves at sale barn`],[`${Y0}-11-08`,'Income','Cull sales',1450*op.length,`${op.length} open cows`],[`${Y0}-03-10`,'Expense','Vet & medicine',1240,'Spring vaccines'],[`${Y0}-08-15`,'Expense','Feed & hay',14400,'Round bales'],[`${Y0}-05-05`,'Expense','Breeding & semen',1150,'AI semen & synch'],[`${Y0}-04-01`,'Expense','Pasture rent',8800,'South Hill lease'],[`${Y0}-06-30`,'Expense','Fuel',2300,'Diesel & gas'],[`${Y0}-11-08`,'Expense','Trucking',640,'Haul to sale barn'],[`${Y0}-09-20`,'Expense','Equipment & repairs',1900,'Squeeze chute repair'],
+  [`${Y1}-01-15`,'Expense','Feed & hay',3200,'Protein tubs'],[`${Y1}-03-05`,'Expense','Vet & medicine',1380,'Calving supplies & vaccines'],[`${Y1}-04-01`,'Expense','Pasture rent',8800,'South Hill lease'],[`${Y1}-05-02`,'Expense','Breeding & semen',1280,'AI semen & synch'],[`${Y1}-06-10`,'Expense','Fencing & water',2150,'New tank & float'],[`${Y1}-07-31`,'Expense','Fuel',2450,'Diesel & gas'],[`${Y1}-08-20`,'Expense','Feed & hay',15600,'Round bales, 120 head'],[`${Y1}-10-20`,'Expense','Vet & medicine',980,'Fall processing'],[`${Y1}-02-02`,'Expense','Insurance & taxes',2100,'Liability & property'],[`${Y1}-09-12`,'Income','Insurance / programs',1800,'Drought program payment']].forEach(([date,type,category,amount,desc])=>add('finance',{date,type,category,amount,desc}));
+ [[`${Y1}-08-20`,'Round bales','Hay','Purchased',120,'bales',15600,'Neighbor'],[`${Y1}-09-05`,'Mineral','Mineral','Purchased',30,'bags',1050,'Feed store'],[`${Y1}-11-01`,'Round bales','Hay','Fed / used',24,'bales'],[addDays(tod,-14),'Round bales','Hay','Fed / used',18,'bales'],[`${Y1}-10-01`,'Mineral','Mineral','Fed / used',12,'bags'],[`${Y1}-10-15`,'Range cubes','Protein supplement','Purchased',4,'tons',1720,'Co-op'],[addDays(tod,-7),'Range cubes','Protein supplement','Fed / used',1.5,'tons']].forEach(([date,item,kind,dir,qty,unit,cost,supplier])=>add('feed',{date,item,kind,dir,qty,unit,cost:cost||'',supplier:supplier||''}));
+ [[`${Y1}-05-01`,'North Creek','Moved in',24,'Cow-calf pairs'],[`${Y1}-05-01`,'South Hill','Moved in',22,'Cow-calf pairs'],[`${Y1}-10-20`,'Home Trap','Moved in',28,'Weaned calves'],[`${Y1}-07-10`,'Calving Lot','Fertilized','',''],[`${Y1}-06-12`,'South Hill','Fence repair','','']].forEach(([date,pasture,action,head,group])=>add('grazing',{date,pasture,action,head,group}));
+ [[addDays(tod,-2),'Check water tanks for ice','No'],[addDays(tod,3),'Order next load of round bales','No'],[addDays(tod,5),'Sell weaned steers','No'],[addDays(tod,20),'Bull breeding soundness exams','No'],[addDays(tod,-30),'Preg check heifers','Yes']].forEach(([due,title,done])=>add('tasks',{due,title,done}));
+ it.forEach(([c,r])=>{if(c==='animals'&&r.pasture&&r.status==='Active')r.pastureDate=r.type==='Bull'?`${Y1}-07-25`:isCalfClass(r)?`${Y1}-10-20`:`${Y1}-05-01`});
+ it.forEach(([c,g])=>{if(c==='grazing'&&g.action==='Moved in'){const tags=it.filter(([k,r])=>k==='animals'&&r.pasture===g.pasture&&r.pastureDate===g.date).map(([,r])=>r.tag);if(tags.length){g.tags=tags.join(', ');g.head=tags.length}}});
+ add('settings',{id:'farm',name:farmName()==='Cow-Calf Records'?'Sample Creek Ranch':farmName(),sample:true});
+ await bulk(it,'Loading sample');toast(`Sample herd loaded: ${it.filter(x=>x[0]==='animals').length} animals.`);location.hash='dashboard'}
+
+/* ---------- start ---------- */
+function showConnect(){document.body.classList.add('connecting');$('main').innerHTML=connectView();$('#conn').onsubmit=connectGo;$('#mode').textContent='Not connected yet'}
+if(HOSTED&&!GAS)showConnect();
+else if(GAS){const c=lsGet(GA_CACHE);if(c&&c.S){GA_COLS.forEach(k=>S[k]=Array.isArray(c.S[k])?c.S[k]:[]);gaReapply()}setMode();render();gaLoad(c&&c.S?1:0);if(GA.outbox.length)gaSend()}else{loadLocal();setMode();render()}
+if(!GAS&&window.claude&&typeof claude.use==='function'){claude.use('db').then(d=>{if(!d)return;db=d;NAMES.forEach(n=>S[n]=[]);setMode();render();subscribe()}).catch(()=>{});
+ claude.use('mcp').then(m=>{if(!m)return;GS.mcp=m;render()}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
