@@ -62,15 +62,41 @@ main .btn.ftog{display:none}
  table.lrows td>input[type=checkbox]{width:22px;height:22px}
 }
 main .btn.fclr[hidden]{display:none}
+.fpanel{display:contents}
+.mp{position:relative}
+.mp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:space-between;font:16px Barlow;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;min-width:150px;max-width:240px}
+.mp>summary::-webkit-details-marker{display:none}
+.mp>summary>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp>summary>b{font-weight:400;color:var(--mute)}
+.mp[open]>summary{border-color:var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 25%,transparent)}
+.mpl{position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:250px;max-height:min(420px,60vh);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px 8px}
+.mpl label{display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;border-radius:6px;font-size:15px}
+.mpl label:hover{background:var(--soft)}
+main .mpl input[type=checkbox]{width:20px;height:20px;min-width:0;min-height:0;margin:0;flex:none;accent-color:var(--red)}
+.mph{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);padding:8px 4px 2px}
+.mpx{border-top:1px solid var(--line);margin-top:4px;border-radius:0!important}
+.mpa{display:flex;gap:8px;justify-content:space-between;border-top:1px solid var(--line);margin-top:4px;padding:8px 0 2px;position:sticky;bottom:-6px;background:var(--card)}
 @media (max-width:600px){
  main .bar.fbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
  .fbar>input[type=search]{min-width:0}.fbar>select{min-width:0;max-width:44vw}.fbar>.muted{display:none}
  main .filters .btn.ftog{display:inline-flex;white-space:nowrap}
  main .fbar>.fclr{grid-column:1/-1;justify-self:start}
- main .filters>select,main .filters>.btn[data-act=selAll]{display:none}
+ main .filters>select,main .filters>.fpanel,main .filters>.btn[data-act=selAll]{display:none}
  main .filters.open>select{display:block;grid-column:1/-1;width:100%;max-width:none}
- main .filters.open>.btn[data-act=selAll]{display:inline-flex;grid-column:1/-1;justify-self:start}
+ main .filters.open>.fpanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;grid-column:1/-1}
+ main .fpanel>.mp[open]{grid-column:1/-1}
+ main .filters .mp>summary{max-width:none;min-width:0;min-height:44px;padding:8px 10px}
+ main .filters .mpl{position:static;box-shadow:none;margin-top:4px;max-height:none;min-width:0}
+ main .filters{grid-auto-flow:row dense}
+ main .filters>.fclr{grid-column:2;justify-self:end;min-height:36px}
+ main .filters>.muted{grid-column:1;font-size:14px}
+ main .filters:has(.fclr:not([hidden]))>.muted{display:block}
  main .head .btn[data-imp]{display:none}
+ main .head.hh{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;margin-bottom:12px}
+ main .hh>div:first-child{display:contents}
+ main .hh h2{margin:0;font-size:28px}.hh .hw{display:none}
+ main .hh p{grid-column:1/-1;grid-row:2;margin:0;font-size:14px}
+ main .hh .bar{grid-column:2;grid-row:1}
 }
 body.connecting nav,body.connecting .fab{display:none!important}
 .moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
@@ -378,7 +404,7 @@ function latestBreed(tag){return S.breeding.filter(b=>b.cow===tag).sort((a,b)=>a
 
 /* ---------- UI state ---------- */
 const VIEWS=[['dashboard','Dashboard'],['herd','Herd'],['breeding','Breeding'],['calving','Calving'],['health','Health'],['weights','Weights'],['pastures','Pastures'],['feed','Feed'],['finance','Finances'],['tasks','Tasks'],['reports','Reports'],['data','Data']];
-const UI={q:{},yr:{},sort:{},herd:{status:'Active',type:'',pasture:''},sel:new Set(),season:null,ryr:null};
+const UI={q:{},yr:{},sort:{},herd:{status:['Active'],type:[],pasture:[],pasX:false,lot:[]},sel:new Set(),season:null,ryr:null};
 const view=()=>{const h=location.hash.slice(1);return h==='more'||VIEWS.some(v=>v[0]===h)?h:'dashboard'};
 const PRIMARY=['dashboard','herd','calving','health'];
 const NAVICON={dashboard:'⌂',herd:'🐄',calving:'🍼',health:'💉',more:'☰'};
@@ -424,19 +450,39 @@ function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??''
  ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
 /* "Clear filters": shown only while a search or filter on that list differs from its starting value */
 const fclrBtn=c=>`<button class="btn s fclr" data-act="fclear" data-c="${c}" hidden>✕ Clear filters</button>`;
-function fclrSync(){document.querySelectorAll('.fbar').forEach(b=>{const btn=b.querySelector('[data-act=fclear]');if(btn)btn.hidden=![...b.querySelectorAll('input[type=search],select')].some(x=>x.value!==(x.dataset.def??''))})}
+function fclrSync(){document.querySelectorAll('.fbar').forEach(b=>{const btn=b.querySelector('[data-act=fclear]');if(btn)btn.hidden=!((b.querySelector('.mp')&&hfDirty())||[...b.querySelectorAll('input[type=search],select')].some(x=>x.value!==(x.dataset.def??'')))})}
+/* tick-box filter dropdowns: only one open at a time; a tap outside closes it */
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList?.contains('mp')&&d.open)document.querySelectorAll('details.mp[open]').forEach(o=>{if(o!==d)o.open=false})},true);
+document.addEventListener('click',e=>{if(!e.target.closest('details.mp'))document.querySelectorAll('details.mp[open]').forEach(o=>o.open=false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.mp[open]').forEach(o=>{o.open=false;o.querySelector('summary')?.focus()})});
 function fillList(col){fclrSync();const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
  $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records'}
 
 function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
- return `<div class="head"><div><h2>Herd inventory</h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
+ return `<div class="head hh"><div><h2>Herd<span class="hw"> inventory</span></h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
  <div class="bar fbar filters ${UI.fopen?'open':''}"><input type="search" id="q-animals" placeholder="Search tag, name, breed, EID…" value="${esc(UI.q.animals||'')}" aria-label="Search herd">
- ${(()=>{const n=(h.status!=='Active'?1:0)+(h.type?1:0)+(h.pasture?1:0)+(h.lot?1:0);return `<button class="btn s ftog" data-act="ftog" aria-expanded="${UI.fopen?'true':'false'}">Filters${n?` · ${n}`:''} <span aria-hidden="true">${UI.fopen?'▴':'▾'}</span></button>`})()}
- <select id="hf-status" aria-label="Status" data-def="Active"><option value="">All statuses</option><optgroup label="Status">${['Active','Sold','Died','Culled','Reference (not in herd)'].map(s=>`<option ${h.status===s?'selected':''}>${s}</option>`).join('')}</optgroup><optgroup label="Cows &amp; heifers (active)">${[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']].map(([v,l])=>`<option value="${v}" ${h.status===v?'selected':''}>${l}</option>`).join('')}</optgroup></select>
- <select id="hf-type" aria-label="Class"><option value="">All classes</option>${TYPES.map(s=>`<option ${h.type===s?'selected':''}>${s}</option>`).join('')}</select>
- <select id="hf-pasture" aria-label="Pasture"><option value="">All pastures</option>${pastureNames().length?`<optgroup label="Only one pasture">${pastureNames().map(s=>`<option value="${esc(s)}" ${h.pasture===s?'selected':''}>${esc(s)}</option>`).join('')}</optgroup><optgroup label="All but one pasture">${pastureNames().map(s=>`<option value="!${esc(s)}" ${h.pasture==='!'+s?'selected':''}>All except ${esc(s)}</option>`).join('')}</optgroup>`:''}</select>${lotNames().length||h.lot?`<select id="hf-lot" aria-label="Lot"><option value="">All lots</option>${lotNames().map(s=>`<option value="${esc(s)}" ${h.lot===s?'selected':''}>Lot ${esc(s)}</option>`).join('')}<option value="-" ${h.lot==='-'?'selected':''}>No lot</option></select>`:''}<button class="btn s" data-act="selAll">Select all shown</button>${fclrBtn('animals')}<span class="muted" id="n-animals"></span></div>
- <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
-/* lot filter: '' = all, '-' = animals with no lot, otherwise that lot */
+ <button class="btn s ftog" data-act="ftog" aria-expanded="${UI.fopen?'true':'false'}">Filters<span id="hf-n">${hfCount()?` · ${hfCount()}`:''}</span> <span aria-hidden="true">${UI.fopen?'▴':'▾'}</span></button>
+ <div class="fpanel">${mpBox('status')}${mpBox('type')}${mpBox('pasture')}${lotNames().length||h.lot.length?mpBox('lot'):''}</div><button class="btn s" data-act="selAll">Select all shown</button>${fclrBtn('animals')}<span class="muted" id="n-animals"></span></div>
+
+
+
+ <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selPreg">Preg check…</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
+/* herd filters: each is a list of ticked values (empty = everything). Status, class, pasture and lot can each have several ticked;
+   an animal shows when it matches any ticked value in every list. Pasture can flip to "all except the ones ticked". */
+const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[]});
+const HF={status:{l:'Status',all:'All statuses',groups:()=>[['Status',['Active','Sold','Died','Culled','Reference (not in herd)'].map(v=>[v,v])],['Cows & heifers (active)',[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']]]]},
+ type:{l:'Class',all:'All classes',groups:()=>[['',TYPES.map(v=>[v,v])]]},
+ pasture:{l:'Pasture',all:'All pastures',groups:()=>[['',[...pastureNames().map(v=>[v,v]),['-','No pasture']]]]},
+ lot:{l:'Lot',all:'All lots',groups:()=>[['',[...lotNames().map(v=>[v,'Lot '+v]),['-','No lot']]]]}};
+function mpText(k){const h=UI.herd,v=h[k],m=new Map(HF[k].groups().flatMap(g=>g[1]));if(!v.length)return HF[k].all;const t=v.map(x=>m.get(x)||x).join(', ');return k==='pasture'&&h.pasX?'All except '+t:t}
+function mpBox(k){const h=UI.herd;return `<details class="mp" data-mp="${k}"><summary aria-label="${HF[k].l} filter"><span>${esc(mpText(k))}</span><b aria-hidden="true">▾</b></summary><div class="mpl">
+ ${HF[k].groups().map(([g,opts])=>`${g?`<div class="mph">${esc(g)}</div>`:''}${opts.map(([v,l])=>`<label><input type="checkbox" data-mpv="${k}" value="${esc(v)}" ${h[k].includes(v)?'checked':''}> ${esc(l)}</label>`).join('')}`).join('')}
+ ${k==='pasture'?`<label class="mpx"><input type="checkbox" data-mpx="1" ${h.pasX?'checked':''}> <span>Show all <b>except</b> the ones ticked</span></label>`:''}
+ <div class="mpa"><button type="button" class="btn s" data-act="mpAll" data-k="${k}">${esc(HF[k].all)}</button><button type="button" class="btn s" data-act="mpDone">Done</button></div></div></details>`}
+const hfCount=()=>{const h=UI.herd;return (h.status.join()!=='Active'?1:0)+(h.type.length?1:0)+(h.pasture.length?1:0)+(h.lot.length?1:0)};
+const hfDirty=()=>hfCount()>0;
+function hfSync(){document.querySelectorAll('.mp').forEach(d=>{const s=d.querySelector('summary>span');if(s)s.textContent=mpText(d.dataset.mp)});const n=$('#hf-n');if(n)n.textContent=hfCount()?' · '+hfCount():'';UI.sel.clear();selSync();fillHerd()}
+const lotOf=a=>String(a.lot||'').trim();
 const lotNames=()=>[...new Set(S.animals.map(a=>String(a.lot||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 const lotOk=(a,l)=>!l||(l==='-'?!String(a.lot||'').trim():String(a.lot||'').trim()===l);
 /* pasture filter: '' = all, 'Name' = only that pasture, '!Name' = every animal not in that pasture */
@@ -444,15 +490,16 @@ const pasOk=(a,p)=>!p||(p[0]==='!'?(a.pasture||'')!==p.slice(1):a.pasture===p);
 /* status filter: a status name, or '@calved' (calved this calendar year) / '@tocalve' (pregnancy-checked bred, no calf since that breeding) */
 const calvedYr=(tag,Y)=>S.calving.some(c=>c.dam===tag&&yr(c.date)===Y);
 const dueRec=tag=>S.breeding.filter(b=>b.cow===tag&&b.result==='Bred'&&!S.calving.some(c=>c.dam===tag&&c.date>b.date)).sort((a,b)=>expCalv(a)<expCalv(b)?-1:1)[0];
-function calfNote(a){const s=UI.herd.status;if(s==='@tocalve'){const b=dueRec(a.tag);return b?`<br><small class="muted keep">due ${dshort(expCalv(b))}</small>`:''}
- if(s==='@calved'){const c=S.calving.filter(c=>c.dam===a.tag&&yr(c.date)===new Date().getFullYear()).sort((x,y)=>x.date<y.date?1:-1)[0];return c?`<br><small class="muted keep">calved ${dshort(c.date)}</small>`:''}return ''}
+function calfNote(a){const s=UI.herd.status;if(s.includes('@tocalve')){const b=dueRec(a.tag);if(b)return `<br><small class="muted keep">due ${dshort(expCalv(b))}</small>`}
+ if(s.includes('@calved')){const c=S.calving.filter(c=>c.dam===a.tag&&yr(c.date)===new Date().getFullYear()).sort((x,y)=>x.date<y.date?1:-1)[0];return c?`<br><small class="muted keep">calved ${dshort(c.date)}</small>`:''}return ''}
 function statOk(a,s){if(!s)return true;if(s[0]!=='@')return a.status===s;if(a.status!=='Active'||!isF(a)||isCalfClass(a))return false;
  return s==='@calved'?calvedYr(a.tag,new Date().getFullYear()):!!dueRec(a.tag)}
 function selSync(){const bx=[...document.querySelectorAll('[data-pick]')];const all=document.querySelector('[data-pickall]');
  if(all){const n=bx.filter(b=>b.checked).length;all.checked=bx.length>0&&n===bx.length;all.indeterminate=n>0&&n<bx.length}
  $('#selbar')?.classList.toggle('on',UI.sel.size>0);if($('#selN'))$('#selN').textContent=UI.sel.size+' selected'}
 function selAllShown(on){document.querySelectorAll('[data-pick]').forEach(b=>{b.checked=on;on?UI.sel.add(b.dataset.pick):UI.sel.delete(b.dataset.pick)});selSync();if(on)toast(UI.sel.size+' selected.')}
-function fillHerd(){fclrSync();const h=UI.herd,q=UI.q.animals;const rows=S.animals.filter(a=>statOk(a,h.status)&&(!h.type||a.type===h.type)&&pasOk(a,h.pasture)&&lotOk(a,h.lot)&&match(a,q));
+function fillHerd(){fclrSync();const h=UI.herd,q=UI.q.animals;const rows=S.animals.filter(a=>(!h.status.length||h.status.some(s=>statOk(a,s)))&&(!h.type.length||h.type.includes(a.type))
+  &&(!h.pasture.length||h.pasture.includes(a.pasture||'-')!==h.pasX)&&(!h.lot.length||h.lot.includes(lotOf(a)||'-'))&&match(a,q));
  $('#tb').innerHTML=table('animals',rows,{check:1,si:0,sd:1,empty:S.animals.length?'No animals match these filters.':'No animals yet. Add one, or load the sample herd from Data to look around.'});$('#n-animals').textContent=rows.length+' shown'}
 
 function dashboard(){const t=today(),Y=new Date().getFullYear();const act=S.animals.filter(a=>a.status==='Active');
@@ -928,12 +975,16 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
  else if(a==='selClear'){UI.sel.clear();render()}
  else if(a==='selAll')selAllShown(true);
- else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd={status:'Active',type:'',pasture:'',lot:''};UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
- else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span').textContent=UI.fopen?'▴':'▾'}
+ else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd=HF_DEF();UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
+ else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span[aria-hidden]').textContent=UI.fopen?'▴':'▾'}
+ else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
+ else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
  else if(a==='selLot')lotMany(S.animals.filter(x=>UI.sel.has(x.id)));
  else if(a==='selSell'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const gone=sel.filter(x=>x.status!=='Active');if(gone.length&&gone.length===sel.length){toast('Those animals are already out of the herd.');return}sellMany(sel.filter(x=>x.status==='Active'),gone.length)}
  else if(a==='selHealth'||a==='selWeigh'){const tags=S.animals.filter(x=>UI.sel.has(x.id)).map(x=>x.tag);if(a==='selHealth')openForm('health',null,{tag:tags.join(', '),date:today()});else weighMany(tags)}
- else if(a==='showPasture'){UI.herd={status:'Active',type:'',pasture:d.p};location.hash='herd'}
+ else if(a==='showPasture'){UI.herd={...HF_DEF(),pasture:[d.p]};location.hash='herd'}
+ else if(a==='mpAll'){UI.herd[d.k]=[];if(d.k==='pasture')UI.herd.pasX=false;const box=el.closest('.mp');box.querySelectorAll('input').forEach(i=>i.checked=false);hfSync()}
+ else if(a==='mpDone'){el.closest('.mp').open=false}
  else if(a==='saveFarm'){const v=$('#farmName').value.trim()||'Cow-Calf Records';await put('settings',{...(S.settings.find(s=>s.id==='farm')||{}),id:'farm',name:v});toast('Saved.')}
  else if(a==='quick')quickDlg();
  else if(a==='gaReload'){await gaLoad();toast(GA.err||'Reloaded from your Google Sheet.')}
@@ -952,6 +1003,49 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='eraseAsk')openDlg(`<div class="dh"><h3 style="margin:0">Erase every record?</h3></div><div class="db"><p>This deletes all ${NAMES.reduce((s,k)=>s+S[k].length,0)} records — animals, calvings, health, money, everything. It can’t be undone. Download a backup first if you might want them.</p></div><div class="df"><button class="btn d" data-act="eraseGo">Erase everything</button><button class="btn" data-act="close">Cancel</button></div>`);
  else if(a==='eraseGo'){closeDlg();const it=NAMES.flatMap(n=>S[n].map(r=>[n,r.id]));if(db){let k=0;for(let i=0;i<it.length;i+=6){await Promise.all(it.slice(i,i+6).map(([n,id])=>retry(()=>db.collection(n).doc(id).delete()).catch(()=>{})));k+=6;$('#mode').textContent=`Erasing ${Math.min(k,it.length)}/${it.length}`}setMode()}if(GAS)gaQueue(GA_COLS.flatMap(n=>S[n].map(r=>({op:'rm',c:n,id:r.id}))));const keepGs=S.settings.find(s=>s.id==='gsheet');NAMES.forEach(n=>S[n]=[]);if(keepGs&&db)await put('settings',keepGs,1);saveLocal();GS_COLS.forEach(gsDirty);render();toast('All records erased.')}
 });
+/* preg check many cows at once. Each cow's breeding records still waiting for a check (no result yet, bred before the check date)
+   get the check date, result and fetal age. With a fetal age and more than one waiting record (AI then bull), the one closest to
+   the conception date is the sire; the others are marked the same way with a note, so her due date and status agree everywhere.
+   A cow with no waiting record gets a new breeding record from the check. */
+function pregMany(an,skipped){const t=today();
+ /* records this check applies to: the ones still waiting; if none, a re-check of her latest record from the last 300 days */
+ const pend=(tag,d)=>{const w=S.breeding.filter(b=>b.cow===tag&&(!b.result||b.result==='Pending')&&!b.checkDate&&b.date<=d).sort((x,y)=>x.date<y.date?-1:1);if(w.length)return w;
+  const r=S.breeding.filter(b=>b.cow===tag&&b.date<=d&&b.date>=addDays(d,-300)).sort((x,y)=>x.date<y.date?1:-1)[0];return r?[{...r,recheck:1}]:[]};
+ openDlg(`<form id="pf"><div class="dh"><h3 style="margin:0">Preg check ${an.length} ${an.length>1?'females':'female'}</h3><button type="button" class="btn s" data-act="close">✕</button></div><div class="db">
+ ${skipped?`<p class="note">${skipped} selected animal${skipped>1?'s are':' is'} not a cow or heifer in the herd and ${skipped>1?'are':'is'} left out.</p>`:''}
+ <div class="form"><label><span>Check date *</span><input type="date" id="pf-d" value="${t}" required></label>
+ <label><span>Fetal age in</span><select id="pf-u"><option value="d">Days</option><option value="m">Months</option></select></label>
+ <label class="wide"><span>Method / checked by</span><input id="pf-b" placeholder="e.g. Ultrasound, Dr. Smith"></label></div>
+ <p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0"><button type="button" class="btn s" data-act="pgAll" data-v="Bred">Mark all bred</button><button type="button" class="btn s" data-act="pgAll" data-v="Open">Mark all open</button><button type="button" class="btn s" data-act="pgAll" data-v="">Clear all</button></p>
+ <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Tag</th><th>Waiting on</th><th>Result</th><th class="r">Fetal age</th><th>Due</th></tr></thead><tbody>${an.map(x=>{const p=pend(x.tag,t);
+  return `<tr><td>${chip(x.tag)}</td><td class="muted" data-pw="${esc(x.id)}">${p.length?p.map(b=>`${esc(b.method||'')} ${esc(b.sire||'')} ${dshort(b.date)}${b.recheck?` · checked ${esc(b.result||'')} ${dshort(b.checkDate)} (re-check)`:''}`).join('<br>'):'No breeding record · one is added'}</td>
+  <td><select data-pr="${esc(x.id)}" aria-label="Result for ${esc(x.tag)}" style="min-width:90px"><option value="">—</option><option>Bred</option><option>Open</option></select></td>
+  <td class="r"><input type="number" step="any" inputmode="decimal" data-pa="${esc(x.id)}" placeholder="${'days'}" aria-label="Fetal age for ${esc(x.tag)}" style="width:80px"></td><td data-pd="${esc(x.id)}">—</td></tr>`}).join('')}</tbody></table></div>
+ <p class="note">Leave a cow on “—” to skip her. Enter fetal age for bred cows so the due date and sire come out right.</p><p class="warn" id="pf-err"></p></div>
+ <div class="df"><button class="btn p">Save preg checks</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ const q=(k,x)=>document.querySelector(`[data-${k}="${CSS.escape(x.id)}"]`);
+ const rows=()=>{const d=$('#pf-d').value||t,mo=$('#pf-u').value==='m';return an.map(x=>{const r=q('pr',x).value,v=num(q('pa',x).value);const fa=r==='Bred'&&v?Math.round(mo?v*30.4:v):null;return {x,r,fa,d}})};
+ const calc=()=>{const mo=$('#pf-u').value==='m';rows().forEach(({x,r,fa,d})=>{const p=pend(x.tag,d);q('pa',x).placeholder=mo?'months':'days';q('pa',x).disabled=r!=='Bred';
+  q('pw',x).innerHTML=p.length?p.map(b=>`${esc(b.method||'')} ${esc(b.sire||'')} ${dshort(b.date)}${b.recheck?` · checked ${esc(b.result||'')} ${dshort(b.checkDate)} (re-check)`:''}`).join('<br>'):'No breeding record · one is added';
+  q('pd',x).textContent=r==='Bred'?(fa!=null?dshort(addDays(d,283-fa)):p.length?dshort(expCalv(p[p.length-1])):'—'):r==='Open'?'Open':'—'})};
+ $('#pf').addEventListener('input',calc);$('#pf').addEventListener('change',calc);calc();
+ $('#pf').onsubmit=async e=>{e.preventDefault();const d=$('#pf-d').value;if(!pd(d)){$('#pf-err').textContent='Fill in the check date.';return}
+  const who=$('#pf-b').value.trim();const note=(n,extra)=>[n||'',`Preg check ${dshort(d)}${who?': '+who:''}${extra?' · '+extra:''}`].filter(Boolean).join(' · ');
+  const rs=rows().filter(r=>r.r);if(!rs.length){$('#pf-err').textContent='Pick Bred or Open for at least one cow.';return}
+  const it=[],changed=[];
+  rs.forEach(({x,r,fa})=>{const p=pend(x.tag,d);const base={checkDate:d,result:r,fetalAge:fa!=null?fa:''};
+   if(!p.length){const conc=fa!=null?addDays(d,-fa):d;const s=r==='Bred'&&sireFor(x.tag,conc);
+    const rec={id:uid(),cow:x.tag,method:'Natural',date:conc,sire:s?.sire||'',...base,notes:note('',fa==null&&r==='Bred'?'breeding date not known':'added at preg check')};it.push(['breeding',rec]);changed.push(rec);return}
+   const conc=fa!=null?addDays(d,-fa):null;const best=conc&&p.length>1?p.reduce((a,b)=>Math.abs(Date.parse(b.date)-Date.parse(conc))<Math.abs(Date.parse(a.date)-Date.parse(conc))?b:a):null;
+   p.forEach(b=>{const{recheck,...b0}=b;
+    /* re-check still bred with no new fetal age: keep the first check's date and fetal age so her due date stays put */
+    const keep=recheck&&r==='Bred'&&b0.result==='Bred'&&fa==null;
+    const rec={...b0,...(keep?{}:base),notes:note(b0.notes,[recheck?(b0.result===r?'re-check, still '+r.toLowerCase():`re-check, was ${String(b0.result||'').toLowerCase()}`):'',best&&b!==best&&r==='Bred'?`settled to ${best.sire||best.method} ${dshort(best.date)}`:''].filter(Boolean).join(' · '))};
+    it.push(['breeding',rec]);changed.push(rec)})});
+  for(const a of classItems('breeding',changed))it.push(['animals',a]);
+  closeDlg();UI.sel.clear();await bulk(it,'Saving');const b=rs.filter(r=>r.r==='Bred').length,o=rs.length-b;
+  toast(`Preg checks saved: ${b} bred, ${o} open.${it.some(([c])=>c==='animals')?' Heifers marked bred.':''}`)}}
+
 /* set (or clear) the lot # on every selected animal */
 function lotMany(an){openDlg(`<form id="lf"><div class="dh"><h3 style="margin:0">Lot # for ${an.length} animals</h3><button type="button" class="btn s" data-act="close">✕</button></div><div class="db"><div class="form"><label class="wide"><span>Lot #</span><input id="lf-v" list="lf-list" autocomplete="off" placeholder="e.g. 12 or Steers-A"><datalist id="lf-list">${lotNames().map(s=>`<option value="${esc(s)}">`).join('')}</datalist></label></div>
  <p class="note">Leave it blank to take these animals out of their lot. ${an.map(x=>chip(x.tag)).join(' ')}</p></div><div class="df"><button class="btn p">Save lot</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
@@ -1004,7 +1098,8 @@ document.addEventListener('change',async e=>{const t=e.target,id=t.id||'';
  if(['imp-type','imp-pas','imp-org','imp-dup'].includes(id)){IMP.opt[{'imp-type':'type','imp-pas':'pasture','imp-org':'origin','imp-dup':'dup'}[id]]=t.value;impSum();return}
  if(id==='imp-file'&&t.files[0]){const file=t.files[0];try{let text;if(/\.xlsx?$/i.test(file.name)){$('#imp-err').textContent='Reading Excel file…';const X=await loadXL();const wb=X.read(await file.arrayBuffer(),{type:'array'});text=X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{blankrows:false})}else text=await file.text();impLoad(text)}catch(err){$('#imp-err').textContent='Could not read that file. In Excel, use File › Save As › CSV, or copy the cells and paste them here.'}t.value='';return}
  if(id.startsWith('y-')){const c=id.slice(2);UI.yr[c]=t.value;c==='finance'?render():fillList(c)}
- else if(id.startsWith('hf-')){UI.herd[id.slice(3)]=t.value;UI.sel.clear();render()}
+ else if(t.dataset.mpv){const k=t.dataset.mpv;UI.herd[k]=[...t.closest('.mp').querySelectorAll(`[data-mpv="${k}"]:checked`)].map(i=>i.value);hfSync()}
+ else if(t.dataset.mpx){UI.herd.pasX=t.checked;hfSync()}
  else if(id==='season'){UI.season=+t.value;render()}
  else if(id==='ryr'){UI.ryr=+t.value;render()}
  else if(id.startsWith('cr-')){UI.cr[id.slice(3)]=t.type==='checkbox'?t.checked:t.value;render()}
