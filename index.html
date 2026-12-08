@@ -42,6 +42,21 @@ nav .ni,nav .ls,nav a.more,.fab{display:none}
 @media (max-width:600px){.crbars{max-height:none}.crbars .hb{grid-template-columns:minmax(0,5em) 1fr auto;gap:6px}}
 .crt{position:relative;display:block;height:14px}.crt i{height:14px;border-radius:0 4px 4px 0}.crt s{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink);opacity:.55}
 main .btn.ftog{display:none}
+.pc-short{display:none}
+@media (max-width:600px){table.lrows .pc-full:has(+.pc-short){display:none}table.lrows .pc-short{display:inline;white-space:nowrap}}
+@media (max-width:600px){
+ table.lrows{font-size:14px;width:100%}
+ table.lrows .hm{display:none}
+ table.lrows th{font-size:12px;padding:6px 6px;white-space:nowrap}
+ table.lrows td{padding:9px 6px;vertical-align:middle;overflow-wrap:normal;word-break:normal;hyphens:auto}
+ table.lrows td.nw,table.lrows td.r{white-space:nowrap}
+ table.lrows th:first-child,table.lrows td:first-child{padding-left:2px}
+ table.lrows th:last-child,table.lrows td:last-child{padding-right:2px}
+ table.lrows td br,table.lrows td small:not(.keep){display:none}
+ table.lrows td small.keep{display:block;font-size:11px;white-space:nowrap}
+ table.lrows .pill{white-space:nowrap}
+ table.lrows td>input[type=checkbox]{width:22px;height:22px}
+}
 @media (max-width:600px){
  main .bar.fbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
  .fbar>input[type=search]{min-width:0}.fbar>select{min-width:0;max-width:44vw}.fbar>.muted{display:none}
@@ -374,7 +389,7 @@ const COLS={
  animals:[{h:'Tag',v:r=>r.tag,d:r=>chip(r.tag)},{h:'Name',v:r=>r.name},{h:'Class',v:r=>r.type},{h:'Breed',v:r=>r.breed},{h:'Age',v:r=>r.dob?-(pd(r.dob)):null,d:r=>ageTxt(r.dob),r:1},{h:'Dam',v:r=>r.dam,d:r=>r.dam?chip(r.dam):'—'},{h:'Sire',v:r=>r.sire,d:r=>r.sire?chip(r.sire):'—'},{h:'Pasture',v:r=>r.pasture,d:r=>r.pasture?`${esc(r.pasture)}${r.pastureDate?`<br><small class="muted">since ${dshort(r.pastureDate)}</small>`:''}`:'—'},{h:'Last weight',v:r=>num(lastW(r.tag)?.weight),d:r=>{const w=lastW(r.tag);return w?nf(num(w.weight))+' lb':'—'},r:1},{h:'Status',v:r=>r.status,d:r=>statusPill(r.status)+calfNote(r)},{h:'Notes',v:r=>r.notes,d:r=>r.notes?`<span class="hnote" title="${esc(r.notes)}">${esc(r.notes)}</span>`:'—'}],
  breeding:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Cow',v:r=>r.cow,d:r=>chip(r.cow)},{h:'Method',v:r=>r.method},{h:'Sire / semen',v:r=>r.sire,d:r=>chip(r.sire)},{h:'Checked',v:r=>r.checkDate,d:r=>r.checkDate?dshort(r.checkDate):'—'},{h:'Result',v:r=>r.result,d:r=>`<span class="pill ${r.result==='Bred'?'ok':r.result==='Open'?'w':''}">${esc(r.result)}</span>`},{h:'Fetal age',v:r=>num(r.fetalAge),d:r=>r.fetalAge?nf(num(r.fetalAge))+' d':'—',r:1},{h:'Due to calve',v:r=>r.result==='Open'?'':expCalv(r),d:r=>r.result==='Open'?'—':(r.result==='Bred'?'':'~')+dshort(expCalv(r))}],
  calving:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Dam',v:r=>r.dam,d:r=>chip(r.dam)},{h:'Calf',v:r=>r.calf,d:r=>chip(r.calf)},{h:'Calf',v:r=>calfKind(r)},{h:'Birth wt',v:r=>num(r.bw),d:r=>r.bw?nf(num(r.bw))+' lb':'—',r:1},{h:'Ease',v:r=>easeN(r.ease),d:r=>`<span class="${easeN(r.ease)>1?'warn':''}">${esc(easeN(r.ease)||'—')}</span>`,r:1},{h:'Sire',v:r=>r.sire,d:r=>chip(r.sire)},{h:'Outcome',v:r=>r.outcome,d:r=>`<span class="${r.outcome!=='Alive'?'warn':''}">${esc(r.outcome)}</span>`}],
- health:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animals',v:r=>r.tag,d:r=>{const t=healthTags(r);return t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3} more</span>`:chips(r.tag)}},{h:'Type',v:r=>r.kind},{h:'Product',v:r=>r.product},{h:'Dose',v:r=>r.dose,d:r=>esc([r.dose,r.route].filter(Boolean).join(' '))},{h:'Withdrawal ends',v:r=>wdEnd(r),d:r=>{const e=wdEnd(r);return e?`<span class="${e>=today()?'warn':''}">${dshort(e)}</span>`:'—'}},{h:'Reason',v:r=>r.reason}],
+ health:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animals',v:r=>r.tag,d:r=>{const t=healthTags(r);return `<span class="pc-full">${t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3} more</span>`:chips(r.tag)}</span>${t.length>1?`<span class="pc-short">${chip(t[0])} <span class="pill">+${t.length-1}</span></span>`:''}`}},{h:'Type',v:r=>r.kind},{h:'Product',v:r=>r.product},{h:'Dose',v:r=>r.dose,d:r=>esc([r.dose,r.route].filter(Boolean).join(' '))},{h:'Withdrawal ends',v:r=>wdEnd(r),d:r=>{const e=wdEnd(r);return e?`<span class="${e>=today()?'warn':''}">${dshort(e)}</span>`:'—'}},{h:'Reason',v:r=>r.reason}],
  weights:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animal',v:r=>r.tag,d:r=>chip(r.tag)},{h:'Kind',v:r=>r.kind},{h:'Weight',v:r=>num(r.weight),d:r=>nf(num(r.weight))+' lb',r:1},{h:'BCS',v:r=>num(r.bcs),r:1},{h:'ADG',v:r=>adg(r),d:r=>{const g=adg(r);return g==null?'—':nf(g,2)+' lb/d'},r:1},{h:'Adj. 205-d',v:r=>r.kind==='Weaning'?adj205(r.tag)?.adj:null,d:r=>{if(r.kind!=='Weaning')return '';const x=adj205(r.tag);return x?.adj?nf(x.adj)+' lb':'—'},r:1}],
  grazing:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Pasture',v:r=>r.pasture},{h:'Action',v:r=>r.action},{h:'Head',v:r=>num(r.head),r:1},{h:'Animals',v:r=>r.tags,d:r=>{const t=healthTags({tag:r.tags});return t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3}</span>`:chips(r.tags)}},{h:'Group / notes',v:r=>r.group,d:r=>esc([r.group,r.notes].filter(Boolean).join(' · '))}],
  feed:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Item',v:r=>r.item},{h:'Kind',v:r=>r.kind},{h:'In / out',v:r=>r.dir,d:r=>`<span class="pill ${r.dir==='Purchased'?'ok':''}">${r.dir==='Purchased'?'Purchased':'Fed'}</span>`},{h:'Quantity',v:r=>num(r.qty),d:r=>nf(num(r.qty),1)+' '+esc(r.unit||''),r:1},{h:'Cost',v:r=>num(r.cost),d:r=>r.cost?money(num(r.cost)):'—',r:1},{h:'Supplier',v:r=>r.supplier}],
@@ -390,7 +405,10 @@ const DATEKEY={breeding:'date',calving:'date',health:'date',weights:'date',grazi
 function table(col,rows,opts={}){const cols=COLS[col];const st=UI.sort[col]||{i:opts.si??0,d:opts.sd??-1};
  rows=[...rows].sort((a,b)=>{const x=cols[st.i].v(a),y=cols[st.i].v(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true}):x>y?1:x<y?-1:0)*st.d});
  if(!rows.length)return `<div class="empty">${opts.empty||'No records yet.'}</div>`;
- return `<div class="scroll"><table class="${opts.stack===false?'':'stack'}"><thead><tr>${opts.check?`<th><input type="checkbox" data-pickall aria-label="Select all shown" ${rows.length&&rows.every(r=>UI.sel.has(r.id))?'checked':''}></th>`:''}${cols.map((c,i)=>`<th class="${c.r?'r':''}" data-sort="${col}:${i}">${c.h}${st.i===i?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${opts.check?`<td><input type="checkbox" data-pick="${esc(r.id)}" ${UI.sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.tag)}"></td>`:''}${cols.map(c=>`<td class="${c.r?'r':''}">${c.d?c.d(r):esc(c.v(r)??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+ const ph=PHONE_COLS[col],cl=(c,i)=>[c.r?'r':'',ph&&!ph.includes(i)?'hm':'',/^(Date|Due|Due to calve|Checked|Withdrawal ends)$/.test(c.h)?'nw':''].join(' ').trim();
+ return `<div class="scroll"><table class="${opts.stack===false?'':ph?'lrows':'stack'}"><thead><tr>${opts.check?`<th><input type="checkbox" data-pickall aria-label="Select all shown" ${rows.length&&rows.every(r=>UI.sel.has(r.id))?'checked':''}></th>`:''}${cols.map((c,i)=>`<th class="${cl(c,i)}" data-sort="${col}:${i}">${c.h}${st.i===i?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${opts.check?`<td><input type="checkbox" data-pick="${esc(r.id)}" ${UI.sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.tag)}"></td>`:''}${cols.map((c,i)=>`<td class="${cl(c,i)}">${c.d?c.d(r):esc(c.v(r)??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+/* on phones each record is one line showing these columns (by position); tap the line for everything else */
+const PHONE_COLS={animals:[0,2,7,9],breeding:[0,1,5,7],calving:[0,1,2,7],health:[0,1,3],weights:[0,1,3,5],grazing:[0,1,2,3],feed:[0,1,3,4],finance:[0,2,5],tasks:[0,1,2,3]};
 const match=(r,q)=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase());
 const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])).filter(Boolean))].sort((a,b)=>b-a)};
 
@@ -415,8 +433,8 @@ const pasOk=(a,p)=>!p||(p[0]==='!'?(a.pasture||'')!==p.slice(1):a.pasture===p);
 /* status filter: a status name, or '@calved' (calved this calendar year) / '@tocalve' (pregnancy-checked bred, no calf since that breeding) */
 const calvedYr=(tag,Y)=>S.calving.some(c=>c.dam===tag&&yr(c.date)===Y);
 const dueRec=tag=>S.breeding.filter(b=>b.cow===tag&&b.result==='Bred'&&!S.calving.some(c=>c.dam===tag&&c.date>b.date)).sort((a,b)=>expCalv(a)<expCalv(b)?-1:1)[0];
-function calfNote(a){const s=UI.herd.status;if(s==='@tocalve'){const b=dueRec(a.tag);return b?`<br><small class="muted">due ${dshort(expCalv(b))}</small>`:''}
- if(s==='@calved'){const c=S.calving.filter(c=>c.dam===a.tag&&yr(c.date)===new Date().getFullYear()).sort((x,y)=>x.date<y.date?1:-1)[0];return c?`<br><small class="muted">calved ${dshort(c.date)}</small>`:''}return ''}
+function calfNote(a){const s=UI.herd.status;if(s==='@tocalve'){const b=dueRec(a.tag);return b?`<br><small class="muted keep">due ${dshort(expCalv(b))}</small>`:''}
+ if(s==='@calved'){const c=S.calving.filter(c=>c.dam===a.tag&&yr(c.date)===new Date().getFullYear()).sort((x,y)=>x.date<y.date?1:-1)[0];return c?`<br><small class="muted keep">calved ${dshort(c.date)}</small>`:''}return ''}
 function statOk(a,s){if(!s)return true;if(s[0]!=='@')return a.status===s;if(a.status!=='Active'||!isF(a)||isCalfClass(a))return false;
  return s==='@calved'?calvedYr(a.tag,new Date().getFullYear()):!!dueRec(a.tag)}
 function selSync(){const bx=[...document.querySelectorAll('[data-pick]')];const all=document.querySelector('[data-pickall]');
