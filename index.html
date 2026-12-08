@@ -205,7 +205,7 @@ const pastureNames=()=>S.pastures.map(p=>p.name).filter(Boolean).sort();
 const SCH={
  animals:{t:'Herd',one:'animal',f:[['tag','Ear tag','t',0,1],['name','Name','t'],['eid','EID / RFID','t'],['sex','Sex','s',['Female','Male'],1],['type','Class','s',TYPES,1],['status','Status','s',['Active','Sold','Died','Culled','Reference (not in herd)'],1],['breed','Breed','t'],['color','Color / markings','t'],['dob','Birth date','d'],['dam','Dam tag','g'],['sire','Sire','g'],['pasture','Pasture','s',pastureNames],['pastureDate','In pasture since','d'],['origin','Origin','s',['Raised','Purchased']],['purchaseDate','Purchase date','d'],['purchasePrice','Purchase price $','n'],['disposalDate','Sold / died / culled date','d'],['disposalPrice','Sale price $','n'],['disposalReason','Disposal reason','t'],['notes','Notes','a']]},
  breeding:{t:'Breeding',one:'breeding record',f:[['cow','Cow / heifer tag','g',0,1],['method','Method','s',['AI','Natural','ET'],1],['date','Breeding / exposure start','d',0,1],['exposureEnd','Exposure end (natural)','d'],['sire','Sire / semen','g'],['tech','Technician','t'],['checkDate','Preg check date','d'],['result','Preg result','s',['Pending','Bred','Open'],1],['fetalAge','Fetal age at check (days)','n'],['notes','Notes','a']]},
- calving:{t:'Calving',one:'calving',f:[['dam','Dam tag','g',0,1],['date','Calving date','d',0,1],['calf','Calf tag (e.g. 2026-26)','t'],['sex','Calf','s',['Heifer calf','Bull calf','Steer'],1],['bw','Birth weight (lb)','n'],['ease','Calving ease','s',EASE,1],['vigor','Calf vigor','s',['Good','Slow','Weak']],['sire','Sire','g'],['outcome','Outcome','s',['Alive','Stillborn','Died after birth'],1],['notes','Notes','a']]},
+ calving:{t:'Calving',one:'calving',f:[['dam','Dam tag','g',0,1],['date','Calving date','d',0,1],['calf','Calf tag (26 is saved as 26 + year letter)','t'],['sex','Calf','s',['Heifer calf','Bull calf','Steer'],1],['bw','Birth weight (lb)','n'],['ease','Calving ease','s',EASE,1],['vigor','Calf vigor','s',['Good','Slow','Weak']],['sire','Sire','g'],['outcome','Outcome','s',['Alive','Stillborn','Died after birth'],1],['notes','Notes','a']]},
  health:{t:'Health',one:'health record',f:[['tag','Animals','g',0,1],['date','Date','d',0,1],['kind','Type','s',['Vaccination','Treatment','Deworming','Exam','Hoof / foot','Castration','Dehorning','Implant','Other'],1],['product','Product','t'],['dose','Dose','t'],['route','Route','s',['SQ','IM','Oral','Pour-on','Intranasal','IV','Topical']],['withdrawal','Meat withdrawal (days)','n'],['reason','Reason / diagnosis','t'],['by','Given by','t'],['lot','Lot / serial no.','t'],['cost','Cost $','n'],['notes','Notes','a']]},
  weights:{t:'Weights',one:'weight',f:[['tag','Animal tag','g',0,1],['date','Date','d',0,1],['weight','Weight (lb)','n',0,1],['kind','Kind','s',['Routine','Weaning','Yearling','Sale','Purchase'],1],['bcs','Body condition score (1–9)','n'],['notes','Notes','a']]},
  pastures:{t:'Pastures',one:'pasture',f:[['name','Pasture name','t',0,1],['acres','Acres','n'],['forage','Forage','t'],['water','Water source','t'],['capacity','Carrying capacity (head)','n'],['notes','Notes','a']]},
@@ -650,21 +650,25 @@ function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,
   ${col==='calving'?`<p class="ok" id="sirenote" style="margin:12px 0 0"></p>${rec?'':'<p class="note">If the calf tag is new, the calf is added to the herd with the dam’s breed and pasture. Leave Sire blank to fill it from the dam’s AI or bull-exposure records.</p>'}`:''}${col==='health'?`<div style="margin-top:14px"><b style="font-size:14px">Add a group to this record</b><div class="bar" style="margin:6px 0 0">${[['cows','All cows & bred heifers'],['heifers','Replacement heifers'],['calves','All calves'],['bulls','All bulls'],['all','Whole active herd']].map(([g,l])=>`<button type="button" class="btn s" data-grp="${esc(g)}">${esc(l)}</button>`).join('')}<button type="button" class="btn s" data-grp="clear">Clear</button></div>${pastureNames().length?`<div class="bar" style="margin:6px 0 0"><select id="grp-m" aria-label="In or not in"><option value="p">Everything in</option><option value="x">Everything except</option></select><select id="grp-p" aria-label="Pasture">${pastureNames().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select><button type="button" class="btn s" data-grp="pas">Add</button></div>`:''}</div><p class="note">One record covers every animal listed; it shows on each animal’s page and in withdrawal alerts.</p>`:''}<p class="warn" id="ferr"></p></div>
  <div class="df"><button class="btn p" type="submit">Save</button><button type="button" class="btn" data-act="close">Cancel</button>${rec?`<button type="button" class="btn d" data-act="del" data-col="${col}" data-id="${esc(rec.id)}" style="margin-left:auto">Delete</button>`:''}</div></form>`);
  $('#frm').onsubmit=e=>{e.preventDefault();save(col,rec)};if(col==='calving')calvSire();setTimeout(()=>dlg.querySelector('input,select')?.focus(),30)}
+/* a calving's dam must be a female already in Herd (cow, bred or replacement heifer), not a calf, bull or typo */
+const damOk=t=>{const a=S.animals.find(x=>x.tag===t);return !!a&&isF(a)&&!isCalfClass(a)};
+const damMsg=t=>{const a=S.animals.find(x=>x.tag===t);return !a?`Dam tag ${t} isn’t in your herd. Pick her from the list, or add her in Herd first.`:`${t} is ${a.type?'a '+a.type.toLowerCase():'not marked as a cow'}, so can’t be the dam. Pick a cow or heifer from the list.`};
 async function save(col,old){const fd2=new FormData($('#frm'));const vals={};const err=[];
  SCH[col].f.forEach(([k,l,t,o,req])=>{let v=String(fd2.get(k)??'').trim();if(t==='n'&&v!=='')v=num(v);vals[k]=v;if(req&&(v===''||v==null))err.push(l)});
  if(col==='grazing')vals.tags=[...new Set(healthTags({tag:vals.tags}))].join(', ');
  if(col==='health'){vals.tag=[...new Set(healthTags(vals))].join(', ');if(!vals.tag&&!err.includes(SCH.health.f[0][1]))err.push('Animal tag(s)')}
  if(err.length){$('#ferr').textContent='Please fill in: '+err.join(', ');return}
+ if(col==='calving'&&vals.dam!==old?.dam&&!damOk(vals.dam)){$('#ferr').textContent=damMsg(vals.dam);return}
  if(col==='animals'&&S.animals.some(a=>a.tag===vals.tag&&a.id!==old?.id)){$('#ferr').textContent=`Tag ${vals.tag} is already used by another animal.`;return}
  const rec={...(old||{}),...vals,id:old?.id||uid()};
  if(col==='animals'&&old&&old.tag!==vals.tag)await renameTag(old.tag,vals.tag);
  if(col==='animals'&&old&&old.pasture!==rec.pasture){if(!rec.pastureDate||rec.pastureDate===old.pastureDate)rec.pastureDate=today();const{it}=moveItems([old],rec.pasture,rec.pastureDate,'Changed on animal record');for(const[c,r]of it)if(c!=='animals')await put(c,r,1)}
  let moved=0;if(col==='grazing'&&old&&old.date!==rec.date){const it=moveDateItems(old,rec.date);moved=it.length;for(const[c,r]of it)await put(c,r,1)}
- let renamed='';if(col==='calving'&&rec.calf&&rec.calf!==old?.calf){const nt=calfId(rec.calf,rec);if(nt!==rec.calf){renamed=rec.calf;rec.calf=nt}}
+ let renamed='';if(col==='calving'&&rec.calf&&rec.calf!==old?.calf){const nt=calfId(rec.calf,rec,undefined,true);if(nt!==rec.calf){renamed=rec.calf;rec.calf=nt}}
  if(col==='calving'){const s=sireFor(rec.dam,rec.date);if(!rec.sire&&s?.sire)rec.sire=s.sire;if(s?.rec&&s.rec.sire===rec.sire&&(s.rec.result||'Pending')==='Pending')await put('breeding',{...s.rec,result:'Bred'},1)}
  closeDlg();await put(col,rec,1);
  const cls=classItems(col,[rec]);for(const a of cls)await put('animals',a,1);const cm=cls.map(a=>` ${a.tag} is now a ${a.type.toLowerCase()}.`).join('');
- if(col==='calving'&&rec.calf&&!A.get(rec.calf)){await put('animals',calfRecord(rec),1);toast((renamed?`Tag ${renamed} already belongs to another animal, so the calf was saved as ${rec.calf}.`:`Calf ${rec.calf} added to the herd.`)+cm)}
+ if(col==='calving'&&rec.calf&&!A.get(rec.calf)){await put('animals',calfRecord(rec),1);{const L=yrLetter(yr(rec.date)),y=yr(rec.date);toast((renamed&&rec.calf!==renamed+L?`Tag ${/^\d+$/.test(renamed)?renamed+L:renamed} already belongs to another animal, so the calf was saved as ${rec.calf}.`:`Calf ${rec.calf} added to the herd${renamed?` (${L} = born ${y})`:''}.`)+cm)}}
  else toast(`${SCH[col].one[0].toUpperCase()+SCH[col].one.slice(1)} saved.${moved?' Linked move records, animals’ pasture dates and bull exposure dates were updated too.':''}${cm}`);render()}
 /* automatic class changes: a heifer that calves becomes a Cow; a replacement heifer (or heifer calf) checked Bred becomes a Bred heifer */
 function classItems(col,recs){const out=new Map();if(col!=='calving'&&col!=='breeding')return [];
@@ -723,10 +727,14 @@ function impLoad(text){const rows=parseTable(text);if(rows.length<2){$('#imp-err
  const used=new Set();IMP.map=IMP.head.map(h=>{const k=guessField(IMP.col,h);if(!k||used.has(k))return '';used.add(k);return k});impStep2()}
 function calfRecord(c){const dam=A.get(c.dam);const alive=(c.outcome||'Alive')==='Alive';const k=calfKind(c)||'Bull calf';
  return {id:uid(),tag:c.calf,sex:k==='Heifer calf'?'Female':'Male',type:k,status:alive?'Active':'Died',dob:c.date,dam:c.dam||'',sire:c.sire||'',breed:dam?.breed||'',pasture:alive?dam?.pasture||'':'',origin:'Raised',disposalDate:alive?'':c.date,disposalReason:alive?'':c.outcome}}
-/* a calf may not share a tag with another animal: give it year-tag, e.g. 2026-26 */
-function calfId(tag,c,taken=new Set()){tag=String(tag).trim();const same=a=>a&&a.dob===c.date&&(!c.dam||a.dam===c.dam);
- if((!A.get(tag)||same(A.get(tag)))&&!taken.has(tag))return tag;const y=yr(c.date)||new Date().getFullYear();
- const base=tag.startsWith(y+'-')?tag:`${y}-${tag}`;let t=base,i=2;while((A.get(t)&&!same(A.get(t)))||taken.has(t))t=`${base}-${i++}`;return t}
+/* international year letter code (BIF): 2014=A … 2026=N, 2027=P; I, O, Q and V are never used; the cycle repeats every 22 years */
+const YL='ABCDEFGHJKLMNPRSTUWXYZ';const yrLetter=y=>YL[(((+y-2014)%22)+22)%22];
+/* a calf's tag: a plain number gets its birth-year letter (26 → 26N) when entered on the calving form (letter=true),
+   or when that number already belongs to another animal; a tag still taken after that gets -2, -3… */
+function calfId(tag,c,taken=new Set(),letter=false){tag=String(tag).trim();const same=a=>a&&a.dob===c.date&&(!c.dam||a.dam===c.dam);
+ const free=t=>(!A.get(t)||same(A.get(t)))&&!taken.has(t);const L=yrLetter(yr(c.date)||new Date().getFullYear());
+ const base=/^\d+$/.test(tag)?tag+L:tag;if(free(letter?base:tag))return letter?base:tag;if(free(base))return base;
+ let t=base,i=2;while(!free(t))t=`${base}-${i++}`;return t}
 /* match "63" to the herd's "63L" or "59" to "59?" when that is the only close tag */
 function resolveTag(v){v=String(v).trim();if(!v||A.get(v))return v;const c=[...A.keys()].filter(t=>t.startsWith(v)&&!/[0-9]/.test(t[v.length]));return c.length===1?c[0]:v}
 function impBuild(){const{col,rows,map,opt}=IMP;const f=SCH[col].f;const out=[],skip=[],seen=new Set(),newP=new Set(),bad=[],taken=new Set();let upd=0,renamedN=0;
