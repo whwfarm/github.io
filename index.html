@@ -446,7 +446,7 @@ const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])
 
 /* ---------- views ---------- */
 function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
- return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
+ return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2>${intro?`<p>${intro}</p>`:''}</div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
  <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
  ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div>${col==='calving'?'<p class="csum" id="csum"></p>':''}<div id="tb"></div>`}
 /* calving page: totals for the calvings shown (year filter + search) */
@@ -475,6 +475,8 @@ function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Ac
  <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selPreg">Preg check…</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
 /* herd filters: each is a list of ticked values (empty = everything). Status, class, pasture and lot can each have several ticked;
    an animal shows when it matches any ticked value in every list. Pasture can flip to "all except the ones ticked". */
+/* starting values on a new calving form; change them here */
+const CALF_DEF={bw:85,vigor:'Good'};
 const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[]});
 const HF={status:{l:'Status',all:'All statuses',groups:()=>[['Status',['Active','Sold','Died','Culled','Reference (not in herd)'].map(v=>[v,v])],['Cows & heifers (active)',[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']]]]},
  type:{l:'Class',all:'All classes',groups:()=>[['',TYPES.map(v=>[v,v])]]},
@@ -689,7 +691,7 @@ function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae
  else if(v==='reports'){m.innerHTML=reportsView();if($('#crfig'))cro.observe($('#crfig'))}
  else if(v==='data')m.innerHTML=dataView();
  else if(v==='more')m.innerHTML=moreView();
- else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'Each birth: calf, weight, ease and outcome. A new calf tag is added to the herd automatically.',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
+ else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
  if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(ss!=null)el.setSelectionRange(ss,ss)}catch(e){}}}}
 
 /* ---------- dialogs & forms ---------- */
@@ -959,8 +961,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  if(d.pick!==undefined){e.stopPropagation();el.checked?UI.sel.add(d.pick):UI.sel.delete(d.pick);selSync();return}
  if(d.tag){e.stopPropagation();animalDetail(d.tag);return}
  if(d.sort){const[c,i]=d.sort.split(':');const st=UI.sort[c];UI.sort[c]={i:+i,d:st&&st.i===+i?-st.d:(c==='animals'?1:-1)};render();return}
- if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':''});return}
- if(d.addfor){openForm(d.addfor,null,{...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
+ if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':'',...(d.add==='calving'?CALF_DEF:{})});return}
+ if(d.addfor){openForm(d.addfor,null,{...(d.addfor==='calving'?CALF_DEF:{}),...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
  if(d.edit){const[c,id]=d.edit.split(':');const r=S[c].find(x=>x.id===id);if(!r)return;if(c==='animals'&&!el.matches('button')){animalDetail(r.tag);return}openForm(c,r);return}
  if(d.csv){dl(d.csv+'.csv',csv(d.csv),'text/csv');return}
  const a=d.act;
