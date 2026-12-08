@@ -45,11 +45,15 @@ main .btn.ftog{display:none}
 .pc-short{display:none}
 @media (max-width:600px){table.lrows .pc-full:has(+.pc-short){display:none}table.lrows .pc-short{display:inline;white-space:nowrap}}
 @media (max-width:600px){
- table.lrows{font-size:14px;width:100%}
- table.lrows .hm{display:none}
- table.lrows th{font-size:12px;padding:6px 6px;white-space:nowrap}
- table.lrows td{padding:9px 6px;vertical-align:middle;overflow-wrap:normal;word-break:normal;hyphens:auto}
- table.lrows td.nw,table.lrows td.r{white-space:nowrap}
+ table.lrows{font-size:14px;width:max-content;min-width:100%}
+ table.lrows th{font-size:12px;padding:6px 8px;white-space:nowrap}
+ table.lrows td{padding:9px 8px;vertical-align:middle;white-space:nowrap}
+ table.lrows .hnote{white-space:nowrap;display:block;max-width:240px;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+ table.lrows .stk{position:sticky;left:0;z-index:1;background:var(--bg)}
+ table.lrows .stk1{width:34px;min-width:34px;max-width:34px}
+ table.lrows .stk2{left:34px;box-shadow:6px 0 6px -6px rgba(0,0,0,.25)}
+ table.lrows .stk:not(.stk1):not(.stk2){box-shadow:6px 0 6px -6px rgba(0,0,0,.25)}
+ .scroll:has(>table.lrows){overscroll-behavior-x:contain}
  table.lrows th:first-child,table.lrows td:first-child{padding-left:2px}
  table.lrows th:last-child,table.lrows td:last-child{padding-right:2px}
  table.lrows td br,table.lrows td small:not(.keep){display:none}
@@ -57,10 +61,12 @@ main .btn.ftog{display:none}
  table.lrows .pill{white-space:nowrap}
  table.lrows td>input[type=checkbox]{width:22px;height:22px}
 }
+main .btn.fclr[hidden]{display:none}
 @media (max-width:600px){
  main .bar.fbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
  .fbar>input[type=search]{min-width:0}.fbar>select{min-width:0;max-width:44vw}.fbar>.muted{display:none}
  main .filters .btn.ftog{display:inline-flex;white-space:nowrap}
+ main .fbar>.fclr{grid-column:1/-1;justify-self:start}
  main .filters>select,main .filters>.btn[data-act=selAll]{display:none}
  main .filters.open>select{display:block;grid-column:1/-1;width:100%;max-width:none}
  main .filters.open>.btn[data-act=selAll]{display:inline-flex;grid-column:1/-1;justify-self:start}
@@ -405,10 +411,9 @@ const DATEKEY={breeding:'date',calving:'date',health:'date',weights:'date',grazi
 function table(col,rows,opts={}){const cols=COLS[col];const st=UI.sort[col]||{i:opts.si??0,d:opts.sd??-1};
  rows=[...rows].sort((a,b)=>{const x=cols[st.i].v(a),y=cols[st.i].v(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true}):x>y?1:x<y?-1:0)*st.d});
  if(!rows.length)return `<div class="empty">${opts.empty||'No records yet.'}</div>`;
- const ph=PHONE_COLS[col],cl=(c,i)=>[c.r?'r':'',ph&&!ph.includes(i)?'hm':'',/^(Date|Due|Due to calve|Checked|Withdrawal ends)$/.test(c.h)?'nw':''].join(' ').trim();
- return `<div class="scroll"><table class="${opts.stack===false?'':ph?'lrows':'stack'}"><thead><tr>${opts.check?`<th><input type="checkbox" data-pickall aria-label="Select all shown" ${rows.length&&rows.every(r=>UI.sel.has(r.id))?'checked':''}></th>`:''}${cols.map((c,i)=>`<th class="${cl(c,i)}" data-sort="${col}:${i}">${c.h}${st.i===i?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${opts.check?`<td><input type="checkbox" data-pick="${esc(r.id)}" ${UI.sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.tag)}"></td>`:''}${cols.map((c,i)=>`<td class="${cl(c,i)}">${c.d?c.d(r):esc(c.v(r)??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
-/* on phones each record is one line showing these columns (by position); tap the line for everything else */
-const PHONE_COLS={animals:[0,2,7,9],breeding:[0,1,5,7],calving:[0,1,2,7],health:[0,1,3],weights:[0,1,3,5],grazing:[0,1,2,3],feed:[0,1,3,4],finance:[0,2,5],tasks:[0,1,2,3]};
+ /* on phones: one line per record, every column, scroll sideways; the first column (and the checkbox) stay pinned on the left */
+ const cl=(c,i)=>[c.r?'r':'',i===0?(opts.check?'stk stk2':'stk'):'',/^(Date|Due|Due to calve|Checked|Withdrawal ends)$/.test(c.h)?'nw':''].join(' ').trim();
+ return `<div class="scroll"><table class="${opts.stack===false?'':'lrows'}"><thead><tr>${opts.check?`<th class="stk stk1"><input type="checkbox" data-pickall aria-label="Select all shown" ${rows.length&&rows.every(r=>UI.sel.has(r.id))?'checked':''}></th>`:''}${cols.map((c,i)=>`<th class="${cl(c,i)}" data-sort="${col}:${i}">${c.h}${st.i===i?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${opts.check?`<td class="stk stk1"><input type="checkbox" data-pick="${esc(r.id)}" ${UI.sel.has(r.id)?'checked':''} aria-label="Select ${esc(r.tag)}"></td>`:''}${cols.map((c,i)=>`<td class="${cl(c,i)}">${c.d?c.d(r):esc(c.v(r)??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 const match=(r,q)=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase());
 const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])).filter(Boolean))].sort((a,b)=>b-a)};
 
@@ -416,17 +421,20 @@ const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])
 function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
  return `<div class="head"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
  <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
- ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
-function fillList(col){const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
+ ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
+/* "Clear filters": shown only while a search or filter on that list differs from its starting value */
+const fclrBtn=c=>`<button class="btn s fclr" data-act="fclear" data-c="${c}" hidden>✕ Clear filters</button>`;
+function fclrSync(){document.querySelectorAll('.fbar').forEach(b=>{const btn=b.querySelector('[data-act=fclear]');if(btn)btn.hidden=![...b.querySelectorAll('input[type=search],select')].some(x=>x.value!==(x.dataset.def??''))})}
+function fillList(col){fclrSync();const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
  $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records'}
 
 function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
  return `<div class="head"><div><h2>Herd inventory</h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
  <div class="bar fbar filters ${UI.fopen?'open':''}"><input type="search" id="q-animals" placeholder="Search tag, name, breed, EID…" value="${esc(UI.q.animals||'')}" aria-label="Search herd">
  ${(()=>{const n=(h.status!=='Active'?1:0)+(h.type?1:0)+(h.pasture?1:0);return `<button class="btn s ftog" data-act="ftog" aria-expanded="${UI.fopen?'true':'false'}">Filters${n?` · ${n}`:''} <span aria-hidden="true">${UI.fopen?'▴':'▾'}</span></button>`})()}
- <select id="hf-status" aria-label="Status"><option value="">All statuses</option><optgroup label="Status">${['Active','Sold','Died','Culled','Reference (not in herd)'].map(s=>`<option ${h.status===s?'selected':''}>${s}</option>`).join('')}</optgroup><optgroup label="Cows &amp; heifers (active)">${[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']].map(([v,l])=>`<option value="${v}" ${h.status===v?'selected':''}>${l}</option>`).join('')}</optgroup></select>
+ <select id="hf-status" aria-label="Status" data-def="Active"><option value="">All statuses</option><optgroup label="Status">${['Active','Sold','Died','Culled','Reference (not in herd)'].map(s=>`<option ${h.status===s?'selected':''}>${s}</option>`).join('')}</optgroup><optgroup label="Cows &amp; heifers (active)">${[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']].map(([v,l])=>`<option value="${v}" ${h.status===v?'selected':''}>${l}</option>`).join('')}</optgroup></select>
  <select id="hf-type" aria-label="Class"><option value="">All classes</option>${TYPES.map(s=>`<option ${h.type===s?'selected':''}>${s}</option>`).join('')}</select>
- <select id="hf-pasture" aria-label="Pasture"><option value="">All pastures</option>${pastureNames().length?`<optgroup label="Only one pasture">${pastureNames().map(s=>`<option value="${esc(s)}" ${h.pasture===s?'selected':''}>${esc(s)}</option>`).join('')}</optgroup><optgroup label="All but one pasture">${pastureNames().map(s=>`<option value="!${esc(s)}" ${h.pasture==='!'+s?'selected':''}>All except ${esc(s)}</option>`).join('')}</optgroup>`:''}</select><button class="btn s" data-act="selAll">Select all shown</button><span class="muted" id="n-animals"></span></div>
+ <select id="hf-pasture" aria-label="Pasture"><option value="">All pastures</option>${pastureNames().length?`<optgroup label="Only one pasture">${pastureNames().map(s=>`<option value="${esc(s)}" ${h.pasture===s?'selected':''}>${esc(s)}</option>`).join('')}</optgroup><optgroup label="All but one pasture">${pastureNames().map(s=>`<option value="!${esc(s)}" ${h.pasture==='!'+s?'selected':''}>All except ${esc(s)}</option>`).join('')}</optgroup>`:''}</select><button class="btn s" data-act="selAll">Select all shown</button>${fclrBtn('animals')}<span class="muted" id="n-animals"></span></div>
  <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
 /* pasture filter: '' = all, 'Name' = only that pasture, '!Name' = every animal not in that pasture */
 const pasOk=(a,p)=>!p||(p[0]==='!'?(a.pasture||'')!==p.slice(1):a.pasture===p);
@@ -441,7 +449,7 @@ function selSync(){const bx=[...document.querySelectorAll('[data-pick]')];const 
  if(all){const n=bx.filter(b=>b.checked).length;all.checked=bx.length>0&&n===bx.length;all.indeterminate=n>0&&n<bx.length}
  $('#selbar')?.classList.toggle('on',UI.sel.size>0);if($('#selN'))$('#selN').textContent=UI.sel.size+' selected'}
 function selAllShown(on){document.querySelectorAll('[data-pick]').forEach(b=>{b.checked=on;on?UI.sel.add(b.dataset.pick):UI.sel.delete(b.dataset.pick)});selSync();if(on)toast(UI.sel.size+' selected.')}
-function fillHerd(){const h=UI.herd,q=UI.q.animals;const rows=S.animals.filter(a=>statOk(a,h.status)&&(!h.type||a.type===h.type)&&pasOk(a,h.pasture)&&match(a,q));
+function fillHerd(){fclrSync();const h=UI.herd,q=UI.q.animals;const rows=S.animals.filter(a=>statOk(a,h.status)&&(!h.type||a.type===h.type)&&pasOk(a,h.pasture)&&match(a,q));
  $('#tb').innerHTML=table('animals',rows,{check:1,si:0,sd:1,empty:S.animals.length?'No animals match these filters.':'No animals yet. Add one, or load the sample herd from Data to look around.'});$('#n-animals').textContent=rows.length+' shown'}
 
 function dashboard(){const t=today(),Y=new Date().getFullYear();const act=S.animals.filter(a=>a.status==='Active');
@@ -515,7 +523,7 @@ function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
  ${S.pastures.length?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-bottom:22px">${[...S.pastures].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>{const here=act.filter(a=>a.pasture===p.name);const lg=S.grazing.filter(g=>g.pasture===p.name).sort((a,b)=>a.date<b.date?1:-1)[0];const cap=num(p.capacity);
  return `<div class="card pcard"><div class="head" style="margin:0"><h3>${esc(p.name)}</h3><button class="btn s" data-edit="pastures:${esc(p.id)}">Edit</button></div><div class="facts"><div><span>Head now</span><b class="${cap&&here.length>cap?'warn':''}">${here.length}${cap?' / '+cap:''}</b></div><div><span>Acres</span>${nf(num(p.acres))}</div><div><span>Acres per head</span>${here.length&&num(p.acres)?nf(num(p.acres)/here.length,1):'—'}</div><div><span>Water</span>${esc(p.water||'—')}</div></div>
  ${S.exposures.filter(x=>!x.dateOut&&x.pasture===p.name).map(x=>`<p style="margin:8px 0 0">Bull ${chip(x.bull)} <span class="muted">in since ${dshort(x.dateIn)}</span></p>`).join('')}<p class="note">${esc(p.forage||'')}${lg?` · Last: ${esc(lg.action)} ${dshort(lg.date)}`:''}</p><div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="showPasture" data-p="${esc(p.name)}">Show animals</button>${here.length?`<button class="btn s" data-act="moveP" data-p="${esc(p.name)}">Move these ${here.length}</button>`:''}${S.exposures.some(x=>!x.dateOut&&x.pasture===p.name)?'':`<button class="btn s" data-act="turnoutP" data-p="${esc(p.name)}">Turn out bull here</button>`}</div></div>`}).join('')}</div>`:'<div class="empty card" style="margin-bottom:22px">No pastures yet. Add your pastures and traps, then assign animals to them from the Herd page.</div>'}
- <h3>Grazing log</h3><div class="bar fbar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log"><span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
+ <h3>Grazing log</h3><div class="bar fbar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log">${fclrBtn('grazing')}<span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
 
 function feedView(){const inv={};S.feed.forEach(f=>{const k=(f.item||'?')+'|'+(f.unit||'');const o=inv[k]||(inv[k]={item:f.item,unit:f.unit,kind:f.kind,in:0,out:0,cost:0,bq:0});const q=num(f.qty)||0;if(f.dir==='Purchased'){o.in+=q;o.cost+=num(f.cost)||0;o.bq+=q}else o.out+=q});
  const rows=Object.values(inv).sort((a,b)=>(a.item||'').localeCompare(b.item||''));
@@ -529,7 +537,7 @@ function financeView(){const ys=years('finance');const Y=UI.yr.finance??(ys[0]||
  return `<div class="head"><div><h2>Finances${Y?' '+Y:''}</h2><p>Income and expenses, cost per cow and break-even.</p></div><button class="btn p" data-add="finance">+ Add transaction</button></div>
  <div class="kpis"><div class="kpi"><b class="ok">${money(inc)}</b><span>Income</span></div><div class="kpi"><b>${money(exp)}</b><span>Expenses</span></div><div class="kpi"><b class="${inc-exp<0?'warn':'ok'}">${money(inc-exp)}</b><span>Net</span></div><div class="kpi"><b>${cows?money(exp/cows):'—'}</b><span>Cost per cow</span><small>${cows} cows & bred heifers</small></div><div class="kpi"><b>${ss&&ss.lbs?'$'+nf(exp/(ss.lbs/100),2):'—'}</b><span>Break-even per cwt weaned</span><small>${ss&&ss.lbs?nf(ss.lbs)+' lb weaned':'Needs weaning weights'}</small></div></div>
  <div class="card" style="margin-bottom:16px"><h3>By category</h3>${bars||'<p class="muted">No transactions.</p>'}</div>
- <div class="bar fbar"><input type="search" id="q-finance" placeholder="Search transactions…" value="${esc(UI.q.finance||'')}" aria-label="Search"><select id="y-finance" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==Y?'selected':''}>${v}</option>`).join('')}</select><span id="n-finance" class="muted"></span></div><div id="tb"></div>`}
+ <div class="bar fbar"><input type="search" id="q-finance" placeholder="Search transactions…" value="${esc(UI.q.finance||'')}" aria-label="Search"><select id="y-finance" aria-label="Year" data-def="${esc(ys[0]||'')}"><option value="">All years</option>${ys.map(v=>`<option ${v==Y?'selected':''}>${v}</option>`).join('')}</select>${fclrBtn('finance')}<span id="n-finance" class="muted"></span></div><div id="tb"></div>`}
 
 function reportsView(){const ss=seasons();const Y=UI.ryr||lastSeason();const s=season(Y);const t=today();
  const row=(k,v,n)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td><td class="muted">${n||''}</td></tr>`;
@@ -905,6 +913,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
  else if(a==='selClear'){UI.sel.clear();render()}
  else if(a==='selAll')selAllShown(true);
+ else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd={status:'Active',type:'',pasture:''};UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
  else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selHealth'||a==='selWeigh'){const tags=S.animals.filter(x=>UI.sel.has(x.id)).map(x=>x.tag);if(a==='selHealth')openForm('health',null,{tag:tags.join(', '),date:today()});else weighMany(tags)}
  else if(a==='showPasture'){UI.herd={status:'Active',type:'',pasture:d.p};location.hash='herd'}
