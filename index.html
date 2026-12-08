@@ -63,6 +63,7 @@ main .btn.ftog{display:none}
 }
 main .btn.fclr[hidden]{display:none}
 .fpanel{display:contents}
+.csum{margin:-4px 0 12px;color:var(--mute);font-size:15px}.csum b{color:var(--ink)}.csum .bad{color:var(--red)}
 .mp{position:relative}
 .mp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:space-between;font:16px Barlow;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;min-width:150px;max-width:240px}
 .mp>summary::-webkit-details-marker{display:none}
@@ -96,7 +97,7 @@ main .mpl input[type=checkbox]{width:20px;height:20px;min-width:0;min-height:0;m
  main .hh>div:first-child{display:contents}
  main .hh h2{margin:0;font-size:28px}.hh .hw{display:none}
  main .hh p{grid-column:1/-1;grid-row:2;margin:0;font-size:14px}
- main .hh .bar{display:none}
+ main .hh .bar,main .lh-calving .bar{display:none}
 }
 body.connecting nav,body.connecting .fab{display:none!important}
 .moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
@@ -445,9 +446,14 @@ const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])
 
 /* ---------- views ---------- */
 function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
- return `<div class="head"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
+ return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2><p>${intro}</p></div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
  <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
- ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div><div id="tb"></div>`}
+ ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div>${col==='calving'?'<p class="csum" id="csum"></p>':''}<div id="tb"></div>`}
+/* calving page: totals for the calvings shown (year filter + search) */
+function calvSum(rows){const el=$('#csum');if(!el)return;if(!rows.length){el.innerHTML='';return}const y=UI.yr.calving,n=rows.length,
+ hf=rows.filter(r=>calfKind(r)==='Heifer calf').length,bl=rows.filter(r=>['Bull calf','Steer'].includes(calfKind(r))).length,lost=rows.filter(r=>r.outcome&&r.outcome!=='Alive').length,
+ bw=rows.map(r=>+r.bw).filter(v=>v>0),avg=bw.length?Math.round(bw.reduce((a,b)=>a+b,0)/bw.length):0;
+ el.innerHTML=`<b>${n} ${n===1?'calf':'calves'}</b> ${y?'born in '+esc(y):'all years'} · ${hf} heifer${hf===1?'':'s'} · ${bl} bull${bl===1?'':'s'}/steer${bl===1?'':'s'}${lost?` · <span class="bad">${lost} lost</span>`:''}${avg?` · avg birth wt ${avg} lb`:''}`}
 /* "Clear filters": shown only while a search or filter on that list differs from its starting value */
 const fclrBtn=c=>`<button class="btn s fclr" data-act="fclear" data-c="${c}" hidden>✕ Clear filters</button>`;
 function fclrSync(){document.querySelectorAll('.fbar').forEach(b=>{const btn=b.querySelector('[data-act=fclear]');if(btn)btn.hidden=!((b.querySelector('.mp')&&hfDirty())||[...b.querySelectorAll('input[type=search],select')].some(x=>x.value!==(x.dataset.def??'')))})}
@@ -456,7 +462,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.classList?.contains
 document.addEventListener('click',e=>{if(!e.target.closest('details.mp'))document.querySelectorAll('details.mp[open]').forEach(o=>o.open=false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.mp[open]').forEach(o=>{o.open=false;o.querySelector('summary')?.focus()})});
 function fillList(col){fclrSync();const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
- $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records'}
+ $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records';if(col==='calving')calvSum(rows)}
 
 function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
  return `<div class="head hh"><div><h2>Herd<span class="hw"> inventory</span></h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
