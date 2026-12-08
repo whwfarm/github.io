@@ -63,6 +63,14 @@ main .btn.ftog{display:none}
 }
 main .btn.fclr[hidden]{display:none}
 .fpanel{display:contents}
+.form label[hidden]{display:none}
+.trpk{margin:0 0 14px}.trlab{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.trp>summary{max-width:none}.trp .mpl{position:static;box-shadow:none;margin-top:4px;max-height:none;min-width:0}
+.trp label small{display:block;font-size:13px;color:var(--mute)}
+.trrow{display:grid;grid-template-columns:2fr 1.4fr 1fr 1fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+.trrow label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);min-width:0}
+.trrow input,.trrow select{width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:600px){.trrow{grid-template-columns:1fr 1fr auto;gap:6px 8px}.trrow label:nth-child(1){grid-column:1/3;grid-row:1}.trrow>.btn{grid-column:3;grid-row:1}.trrow label:nth-child(2),.trrow label:nth-child(4){grid-column:1}.trrow label:nth-child(3),.trrow label:nth-child(5){grid-column:2/4}}
 .csum{margin:-4px 0 12px;color:var(--mute);font-size:15px}.csum b{color:var(--ink)}.csum .bad{color:var(--red)}
 .mp{position:relative}
 .mp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;justify-content:space-between;font:16px Barlow;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;min-width:150px;max-width:240px}
@@ -475,6 +483,29 @@ function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Ac
  <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selPreg">Preg check…</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
 /* herd filters: each is a list of ticked values (empty = everything). Status, class, pasture and lot can each have several ticked;
    an animal shows when it matches any ticked value in every list. Pasture can flip to "all except the ones ticked". */
+/* ---------- treatment list: usual products, kept in App settings; picked on a new health record ---------- */
+const trList=()=>{const s=S.settings.find(x=>x.id==='treatments');let l=s?.data?.list??s?.data;if(typeof l==='string'){try{l=JSON.parse(l)}catch(e){l=[]}}if(l&&!Array.isArray(l)&&Array.isArray(l.list))l=l.list;return Array.isArray(l)?l.filter(t=>t&&t.product):[]};
+const trStore=list=>put('settings',{...(S.settings.find(x=>x.id==='treatments')||{}),id:'treatments',data:{list}});
+const hOpts=k=>SCH.health.f.find(f=>f[0]===k)[3];
+const trPast=()=>{const have=new Set(trList().map(t=>t.product.toLowerCase()));const m=new Map();[...S.health].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(h=>{const p=String(h.product||'').trim();if(p&&!have.has(p.toLowerCase()))m.set(p.toLowerCase(),{product:p,kind:h.kind||'',dose:h.dose||'',route:h.route||'',withdrawal:h.withdrawal??''})});return [...m.values()].sort((a,b)=>a.product.localeCompare(b.product))};
+function trRow(t={}){const sel=(k,v,blank)=>`<select data-tk="${k}">${blank?'<option value="">—</option>':''}${[...new Set([...hOpts(k),...(v&&!hOpts(k).includes(v)?[v]:[])])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+ return `<div class="trrow"><label><span>Product</span><input data-tk="product" value="${esc(t.product||'')}" placeholder="e.g. 7-way clostridial"></label><label><span>Type</span>${sel('kind',t.kind||'Vaccination')}</label><label><span>Dose</span><input data-tk="dose" value="${esc(t.dose||'')}" placeholder="2 ml"></label><label><span>Route</span>${sel('route',t.route||'',1)}</label><label><span>Withdrawal days</span><input data-tk="withdrawal" type="number" step="any" inputmode="decimal" value="${esc(t.withdrawal??'')}"></label><button type="button" class="btn s" data-act="trDel" aria-label="Remove this treatment">✕</button></div>`}
+const trEmpty=()=>{const e=$('#trempty');if(e)e.hidden=!!document.querySelector('.trrow')};
+function trDlg(){const l=trList(),past=trPast();openDlg(`<div class="dh"><h3 style="margin:0">Treatment list</h3><button class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db">
+ <p class="note" style="margin-top:0">Your usual vaccines, wormers and treatments. On a new health record, pick one or several instead of typing them. Check withdrawal days against each product’s label.</p>
+ <div id="trrows">${l.map(trRow).join('')}</div><p class="muted" id="trempty" ${l.length?'hidden':''}>No treatments yet.</p>
+ <div class="bar" style="margin-top:10px"><button class="btn s" data-act="trAdd">+ Add treatment</button>${past.length?`<button class="btn s" data-act="trSeed">Add products used before (${past.length})</button>`:''}</div><p class="warn" id="trerr"></p></div>
+ <div class="df"><button class="btn p" data-act="trSave">Save list</button><button class="btn" data-act="close">Cancel</button></div>`)}
+async function trSaveDlg(){const seen=new Set();const list=[...document.querySelectorAll('.trrow')].map(r=>{const o={};r.querySelectorAll('[data-tk]').forEach(i=>o[i.dataset.tk]=i.value.trim());if(o.withdrawal!=='')o.withdrawal=num(o.withdrawal);return o}).filter(o=>{const k=o.product.toLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true});
+ await trStore(list);closeDlg();toast(`Treatment list saved: ${list.length} product${list.length===1?'':'s'}.`);render()}
+function trPick(){const l=trList();if(!l.length)return `<p class="note" style="margin:0 0 12px">Save your usual products once and pick them here. <button type="button" class="btn s" data-act="trEdit">Set up treatment list</button></p>`;
+ return `<div class="trpk"><span class="trlab">From your treatment list</span><details class="mp trp"><summary><span id="trsum">Pick one or more</span><b aria-hidden="true">▾</b></summary><div class="mpl">${l.map((t,i)=>`<label><input type="checkbox" data-trv value="${i}"><span>${esc(t.product)}<small>${esc([t.kind,t.dose,t.route,t.withdrawal!==''&&t.withdrawal!=null?t.withdrawal+'-day withdrawal':''].filter(Boolean).join(' · '))}</small></span></label>`).join('')}<div class="mpa"><button type="button" class="btn s" data-act="trNone">None</button><button type="button" class="btn s" data-act="mpDone">Done</button></div></div></details><p class="ok" id="trnote" hidden></p></div>`}
+const trPicked=()=>{const l=trList();return [...document.querySelectorAll('[data-trv]:checked')].map(i=>l[+i.value]).filter(Boolean)};
+const TR_FILL=['kind','product','dose','route','withdrawal'],TR_HIDE=[...TR_FILL,'lot','cost'];
+function trApply(){const p=trPicked(),multi=p.length>1;const s=$('#trsum');if(s)s.textContent=p.length?p.map(t=>t.product).join(', '):'Pick one or more';
+ TR_HIDE.forEach(k=>{const f=$('#f_'+k);if(f)f.closest('label').hidden=multi});
+ if(p.length===1){const t=p[0];TR_FILL.forEach(k=>{const f=$('#f_'+k);if(!f)return;const v=String(t[k]??'');if(f.tagName==='SELECT'&&v&&![...f.options].some(o=>o.value===v))f.add(new Option(v,v));f.value=v})}
+ const n=$('#trnote');if(n){n.hidden=!multi;n.textContent=multi?`Saves ${p.length} health records, one for each product. The animals, date, reason, given by and notes go on all of them.`:''}}
 /* starting values on a new calving form; change them here */
 const CALF_DEF={bw:85,vigor:'Good'};
 const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[]});
@@ -691,7 +722,7 @@ function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae
  else if(v==='reports'){m.innerHTML=reportsView();if($('#crfig'))cro.observe($('#crfig'))}
  else if(v==='data')m.innerHTML=dataView();
  else if(v==='more')m.innerHTML=moreView();
- else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
+ else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':v==='health'?'<button class="btn" data-act="trEdit">Treatment list</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
  if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(ss!=null)el.setSelectionRange(ss,ss)}catch(e){}}}}
 
 /* ---------- dialogs & forms ---------- */
@@ -700,7 +731,7 @@ function openDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrol
 function closeDlg(){dlg.close()}
 function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,sex:calfKind(rec)}:rec):{...def};const sc=SCH[col];
  openDlg(`<form id="frm" novalidate data-col="${col}"><div class="dh"><h3 style="margin:0">${rec?'Edit':'New'} ${sc.one}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div>
- <div class="db"><div class="form">${sc.f.map(([k,l,t,o,req])=>{const v=r[k]??'';const id='f_'+k;let inp;
+ <div class="db">${col==='health'&&!rec?trPick():''}<div class="form">${sc.f.map(([k,l,t,o,req])=>{const v=r[k]??'';const id='f_'+k;let inp;
   if(t==='s'){const opts=typeof o==='function'?o():o;inp=`<select id="${id}" name="${k}"><option value="">—</option>${[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
   else if(t==='a')inp=`<textarea id="${id}" name="${k}" rows="3">${esc(v)}</textarea>`;
   else if(t==='g'){const multi=(col==='health'&&k==='tag')||(col==='grazing'&&k==='tags');inp=`<div class="combo"><input id="${id}" name="${k}" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-combo="${k}" data-col="${col}" data-multi="${multi?1:0}" placeholder="${multi?'Pick animals or a group below':'Type or pick a tag'}" value="${esc(v)}"><button type="button" class="cbtn" data-cbtn="${id}" aria-label="Show list" tabindex="-1">▾</button><div class="cl" role="listbox" hidden></div></div>`}
@@ -716,9 +747,11 @@ async function save(col,old){const fd2=new FormData($('#frm'));const vals={};con
  SCH[col].f.forEach(([k,l,t,o,req])=>{let v=String(fd2.get(k)??'').trim();if(t==='n'&&v!=='')v=num(v);vals[k]=v;if(req&&(v===''||v==null))err.push(l)});
  if(col==='grazing')vals.tags=[...new Set(healthTags({tag:vals.tags}))].join(', ');
  if(col==='health'){vals.tag=[...new Set(healthTags(vals))].join(', ');if(!vals.tag&&!err.includes(SCH.health.f[0][1]))err.push('Animal tag(s)')}
+ const trp=col==='health'&&!old?trPicked():[];if(trp.length>1){const i=err.indexOf('Type');if(i>=0)err.splice(i,1)}
  if(err.length){$('#ferr').textContent='Please fill in: '+err.join(', ');return}
  if(col==='calving'&&vals.dam!==old?.dam&&!damOk(vals.dam)){$('#ferr').textContent=damMsg(vals.dam);return}
  if(col==='animals'&&S.animals.some(a=>a.tag===vals.tag&&a.id!==old?.id)){$('#ferr').textContent=`Tag ${vals.tag} is already used by another animal.`;return}
+ if(trp.length>1){closeDlg();for(const t of trp)await put('health',{...vals,kind:t.kind||'Treatment',product:t.product,dose:t.dose||'',route:t.route||'',withdrawal:t.withdrawal??'',lot:'',cost:'',id:uid()},1);toast(`${trp.length} health records saved: ${trp.map(t=>t.product).join(', ')}.`);render();return}
  const rec={...(old||{}),...vals,id:old?.id||uid()};
  if(col==='animals'&&old&&old.tag!==vals.tag)await renameTag(old.tag,vals.tag);
  if(col==='animals'&&old&&old.pasture!==rec.pasture){if(!rec.pastureDate||rec.pastureDate===old.pastureDate)rec.pastureDate=today();const{it}=moveItems([old],rec.pasture,rec.pastureDate,'Changed on animal record');for(const[c,r]of it)if(c!=='animals')await put(c,r,1)}
@@ -993,6 +1026,12 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='showPasture'){UI.herd={...HF_DEF(),pasture:[d.p]};location.hash='herd'}
  else if(a==='mpAll'){UI.herd[d.k]=[];if(d.k==='pasture')UI.herd.pasX=false;const box=el.closest('.mp');box.querySelectorAll('input').forEach(i=>i.checked=false);hfSync()}
  else if(a==='mpDone'){el.closest('.mp').open=false}
+ else if(a==='trEdit')trDlg();
+ else if(a==='trAdd'){$('#trrows').insertAdjacentHTML('beforeend',trRow());trEmpty();$('#trrows .trrow:last-child input')?.focus()}
+ else if(a==='trDel'){el.closest('.trrow').remove();trEmpty()}
+ else if(a==='trSeed'){const have=new Set([...document.querySelectorAll('.trrow [data-tk=product]')].map(i=>i.value.trim().toLowerCase()));trPast().filter(t=>!have.has(t.product.toLowerCase())).forEach(t=>$('#trrows').insertAdjacentHTML('beforeend',trRow(t)));el.remove();trEmpty()}
+ else if(a==='trSave')trSaveDlg();
+ else if(a==='trNone'){document.querySelectorAll('[data-trv]').forEach(i=>i.checked=false);trApply()}
  else if(a==='saveFarm'){const v=$('#farmName').value.trim()||'Cow-Calf Records';await put('settings',{...(S.settings.find(s=>s.id==='farm')||{}),id:'farm',name:v});toast('Saved.')}
  else if(a==='quick')quickDlg();
  else if(a==='gaReload'){await gaLoad();toast(GA.err||'Reloaded from your Google Sheet.')}
@@ -1105,6 +1144,7 @@ document.addEventListener('change',async e=>{const t=e.target,id=t.id||'';
  if(t.closest('#frm')?.dataset.col==='calving'&&(t.name==='dam'||t.name==='date')){calvSire();return}
  if(['imp-type','imp-pas','imp-org','imp-dup'].includes(id)){IMP.opt[{'imp-type':'type','imp-pas':'pasture','imp-org':'origin','imp-dup':'dup'}[id]]=t.value;impSum();return}
  if(id==='imp-file'&&t.files[0]){const file=t.files[0];try{let text;if(/\.xlsx?$/i.test(file.name)){$('#imp-err').textContent='Reading Excel file…';const X=await loadXL();const wb=X.read(await file.arrayBuffer(),{type:'array'});text=X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{blankrows:false})}else text=await file.text();impLoad(text)}catch(err){$('#imp-err').textContent='Could not read that file. In Excel, use File › Save As › CSV, or copy the cells and paste them here.'}t.value='';return}
+ if(t.hasAttribute('data-trv')){trApply();return}
  if(id.startsWith('y-')){const c=id.slice(2);UI.yr[c]=t.value;c==='finance'?render():fillList(c)}
  else if(t.dataset.mpv){const k=t.dataset.mpv;UI.herd[k]=[...t.closest('.mp').querySelectorAll(`[data-mpv="${k}"]:checked`)].map(i=>i.value);hfSync()}
  else if(t.dataset.mpx){UI.herd.pasX=t.checked;hfSync()}
@@ -1157,6 +1197,7 @@ async function loadSample(){let s=7;const R=()=>(s=s*16807%2147483647)/214748364
  it.forEach(([c,r])=>{if(c==='animals'&&r.pasture&&r.status==='Active')r.pastureDate=r.type==='Bull'?`${Y1}-07-25`:isCalfClass(r)?`${Y1}-10-20`:`${Y1}-05-01`});
  it.forEach(([c,g])=>{if(c==='grazing'&&g.action==='Moved in'){const tags=it.filter(([k,r])=>k==='animals'&&r.pasture===g.pasture&&r.pastureDate===g.date).map(([,r])=>r.tag);if(tags.length){g.tags=tags.join(', ');g.head=tags.length}}});
  add('settings',{id:'farm',name:farmName()==='Cow-Calf Records'?'Sample Creek Ranch':farmName(),sample:true});
+ if(!trList().length)add('settings',{id:'treatments',data:{list:[{product:'7-way clostridial',kind:'Vaccination',dose:'2 mL',route:'SQ',withdrawal:21},{product:'MLV BVD/IBR/PI3/BRSV',kind:'Vaccination',dose:'2 mL',route:'SQ',withdrawal:21},{product:'Pour-on ivermectin',kind:'Deworming',dose:'1 mL/22 lb',route:'Pour-on',withdrawal:48},{product:'Oxytetracycline LA',kind:'Treatment',dose:'1 mL/10 lb',route:'SQ',withdrawal:28}]}});
  await bulk(it,'Loading sample');toast(`Sample herd loaded: ${it.filter(x=>x[0]==='animals').length} animals.`);location.hash='dashboard'}
 
 /* ---------- start ---------- */
