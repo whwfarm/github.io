@@ -114,7 +114,7 @@ main .mpl input[type=checkbox]{width:20px;height:20px;min-width:0;min-height:0;m
  main .hh>div:first-child{display:contents}
  main .hh h2{margin:0;font-size:28px}.hh .hw{display:none}
  main .hh p{grid-column:1/-1;grid-row:2;margin:0;font-size:14px}
- main .hh .bar,main .lh-calving .bar{display:none}
+ main .hh .bar,main .lh-calving .bar,main .lh-health [data-act=treatRec]{display:none}
 }
 body.connecting nav,body.connecting .fab{display:none!important}
 .moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
@@ -218,7 +218,8 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)
  #plist thead{display:table-header-group}#plist tr{break-inside:avoid;page-break-inside:avoid}
  #plist tbody tr{height:9mm;background:none}
  #plist .t{font:700 14pt/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;white-space:nowrap}#plist .t small{display:block;font:400 8pt/1.2 Barlow,Arial,sans-serif}
- #plist .n{white-space:nowrap}
+ #plist .n{white-space:nowrap}#plist .big{font-size:13pt}
+ #plist .tr tbody{break-inside:avoid;page-break-inside:avoid}#plist .tr tbody tr{height:auto}#plist .tr .tl{break-inside:auto;page-break-inside:auto}#plist .tr .tl td{font-size:9.5pt;padding-left:5mm}
 }
 @media(max-width:600px){main .filters>.btn[data-act=plist]{display:none}main .filters.open>.btn[data-act=plist]{display:inline-flex;grid-column:1/-1;justify-self:start;min-height:40px}}
 @media(prefers-reduced-motion:no-preference){.fig rect.b{transition:height .3s,y .3s}}
@@ -547,7 +548,7 @@ function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Ac
 
 
 
- <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selPreg">Preg check…</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selPlan">Keep / cull…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="plist" data-sel="1">Print list…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
+ <div class="sel ${UI.sel.size?'on':''}" id="selbar"><b id="selN">${UI.sel.size} selected</b><button class="btn s" data-act="moveSel">Move to pasture…</button><button class="btn s" data-act="selHealth">Add health record</button><button class="btn s" data-act="selWeigh">Add weights</button><button class="btn s" data-act="selPreg">Preg check…</button><button class="btn s" data-act="selLot">Set lot #…</button><button class="btn s" data-act="selPlan">Keep / cull…</button><button class="btn s" data-act="selSell">Sell…</button><button class="btn s" data-act="saleSheet">Sale sheet…</button><button class="btn s" data-act="plist" data-sel="1">Print list…</button><button class="btn s" data-act="selClear">Clear</button></div><div id="tb"></div>`}
 /* herd filters: each is a list of ticked values (empty = everything). Status, class, pasture and lot can each have several ticked;
    an animal shows when it matches any ticked value in every list. Pasture can flip to "all except the ones ticked". */
 /* ---------- treatment list: usual products, kept in App settings; picked on a new health record ---------- */
@@ -714,6 +715,7 @@ function reportsView(){const ss=seasons();const Y=UI.ryr||lastSeason();const s=s
   return {a,c,age,n:c.length,gr:rz.filter(x=>A.get(x.tag)?.raisedBy===a.tag).length,bw:avg(c.map(x=>num(x.bw))),ratio:r,iv:ai,last:c.length?c[c.length-1].date:null,lb,flags}});
  const sires={};S.calving.filter(c=>c.sire).forEach(c=>{const o=sires[c.sire]||(sires[c.sire]={n:0,bw:[],ease:[],adj:[],as:0});o.n++;o.bw.push(num(c.bw));o.ease.push(easeN(c.ease));if(easeN(c.ease)>1)o.as++;const x=c.calf&&adj205(c.calf);if(x?.adj&&!unfair.has(c.calf))o.adj.push(x.adj)});
  return `<div class="head"><div><h2>Herd performance — ${s.Y} calf crop</h2><p>Reproduction, weaning, cow productivity, sires and cull candidates.</p></div><select id="ryr" style="width:auto" aria-label="Calf crop year">${ss.map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select></div>
+ <div class="card" style="margin-bottom:14px"><h3>Print</h3><div class="bar" style="margin:0"><button class="btn" data-act="calvBook">Calving book…</button><button class="btn" data-act="treatRec">Treatment record…</button><button class="btn" data-act="saleGo">Sale sheet…</button></div></div>
  ${crCard()}
   <div class="grid g2"><div class="card"><h3>Reproduction</h3><table><tbody>
  ${row('Females exposed',nf(s.exposed),'from breeding records')}${row('Pregnancy rate',pct(s.preg,s.checked),`${s.preg} bred, ${s.open} open${s.pending?`, ${s.pending} unchecked`:''}`)}${row('Calving rate',pct(s.calved,s.exposed),`${s.calved} cows calved`)}${row('Calves born',nf(s.calves),`${s.lost} lost`)}${(()=>{const n=re=>s.calv.filter(c=>re.test(c.sex||'')).length,h=n(/^heifer/i),b=n(/^bull/i),st=n(/^steer/i);return s.calves?row('Heifer calves',pct(h,s.calves),`${h} heifers · ${b} bulls${st?` · ${st} steers`:''}${s.calves-h-b-st?` · ${s.calves-h-b-st} not recorded`:''}`)+row('Bull calves',pct(b+st,s.calves),st?'bulls and steers together':''):''})()}${row('Calf death loss',pct(s.lost,s.calves))}${row('Assisted births',pct(s.assisted,s.calves),`${s.assisted} calves`)}${row('Avg birth weight',s.bw?nf(s.bw)+' lb':'—')}
@@ -790,6 +792,7 @@ function dataView(){const n=NAMES.reduce((s,k)=>s+(k==='settings'?0:S[k].length)
 
 const farmName=()=>S.settings.find(s=>s.id==='farm')?.name||'Cow-Calf Records';
 
+const PRBTN={calving:'<button class="btn" data-act="calvBook">Print calving book…</button>',health:'<button class="btn" data-act="treatRec">Print record…</button>'};
 /* ---------- render ---------- */
 function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae=document.activeElement;const fid=ae?.id&&!ae.closest('dialog')?ae.id:null;const ss=fid&&ae.selectionStart;
  $('#nav').innerHTML=navHtml(v);$('#farm').textContent=farmName();document.title=farmName();
@@ -803,7 +806,7 @@ function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae
  else if(v==='reports'){m.innerHTML=reportsView();if($('#crfig'))cro.observe($('#crfig'))}
  else if(v==='data')m.innerHTML=dataView();
  else if(v==='more')m.innerHTML=moreView();
- else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>':v==='health'?'<button class="btn" data-act="trEdit">Treatment list</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
+ else{const intro={breeding:'AI and natural service, preg checks and due dates (283-day gestation).',calving:'',health:'Vaccinations, treatments and withdrawal dates. Enter several tags at once, separated by commas.',weights:'Weigh-ins with average daily gain and adjusted 205-day weaning weights.',tasks:'Reminders and jobs around the place.'}[v];m.innerHTML=listView(v,intro,v==='calving'&&S.calving.some(c=>!c.sire)?'<button class="btn" data-act="linkSires">Fill missing sires</button>'+PRBTN.calving:v==='calving'?PRBTN.calving:v==='health'?PRBTN.health+'<button class="btn" data-act="trEdit">Treatment list</button>':'');if(v==='breeding')m.insertAdjacentHTML('afterbegin',exposurePanel());fillList(v)}
  if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(ss!=null)el.setSelectionRange(ss,ss)}catch(e){}}}}
 
 /* ---------- dialogs & forms ---------- */
@@ -1132,9 +1135,11 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span[aria-hidden]').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
+ else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();
+ else if(a==='saleGo'){location.hash='herd';toast('Tick the animals you are selling, then press Sale sheet…')}
  else if(a==='selLot')lotMany(S.animals.filter(x=>UI.sel.has(x.id)));
  else if(a==='selPlan')planMany(S.animals.filter(x=>UI.sel.has(x.id)));
- else if(a==='plist'){const by=new Map(S.animals.map(x=>[x.id,x])),shown=[...document.querySelectorAll('[data-pick]')].map(b=>b.dataset.pick),ids=UI.sel.size?[...shown.filter(i=>UI.sel.has(i)),...[...UI.sel].filter(i=>!shown.includes(i))]:shown;const an=ids.map(i=>by.get(i)).filter(Boolean);if(an.length)plistDlg(an);else toast('No animals to print. Change the filters first.')}
+ else if(a==='plist'||a==='saleSheet'){const by=new Map(S.animals.map(x=>[x.id,x])),shown=[...document.querySelectorAll('[data-pick]')].map(b=>b.dataset.pick),ids=UI.sel.size?[...shown.filter(i=>UI.sel.has(i)),...[...UI.sel].filter(i=>!shown.includes(i))]:shown;const an=ids.map(i=>by.get(i)).filter(Boolean);if(an.length)a==='plist'?plistDlg(an):saleSheetDlg(an);else toast('No animals to print. Change the filters first.')}
  else if(a==='graft'){const x=S.animals.find(x=>x.id===d.id);if(x)graftDlg(x)}
  else if(a==='planOne')planMany(S.animals.filter(x=>x.id===d.id),1);
  else if(a==='selSell'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const gone=sel.filter(x=>x.status!=='Active');if(gone.length&&gone.length===sel.length){toast('Those animals are already out of the herd.');return}sellMany(sel.filter(x=>x.status==='Active'),gone.length)}
@@ -1248,11 +1253,69 @@ function plistDlg(an){const cows=an.some(a=>isF(a)&&!isCalfClass(a)),job0=cows?'
  <p class="note">Each animal gets a line with what you have on record and boxes to write in. There are a few empty lines at the end for extras. To keep a copy instead of printing, choose Save as PDF as the printer.</p></div><div class="df"><button class="btn p">Print</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
  const val=()=>{const f=new FormData($('#plf'));return {job:f.get('job')||'Preg check',ord:f.get('ord')||''}};
  $('#plf').addEventListener('change',()=>{$('#pl-t').placeholder=PTTL[val().job]});
- $('#plf').onsubmit=async e=>{e.preventDefault();const{job,ord}=val(),title=$('#pl-t').value.trim()||$('#pl-t').placeholder;
-  $('#plist').innerHTML=plistHtml(an,job,title,ord);closeDlg();document.body.classList.add('plisting');document.title=`${title} ${today()}`;
-  try{await document.fonts?.ready}catch(x){}try{window.print()}catch(x){toast('This browser can’t print from the app. Open the app in Chrome or Safari and try again.')}}}
+ $('#plf').onsubmit=e=>{e.preventDefault();const{job,ord}=val(),title=$('#pl-t').value.trim()||$('#pl-t').placeholder;
+  printDoc(plistHtml(an,job,title,ord),title)}}
+async function printDoc(html,title){$('#plist').innerHTML=html;closeDlg();document.body.classList.add('plisting');document.title=`${title} ${today()}`;
+  try{await document.fonts?.ready}catch(x){}try{window.print()}catch(x){toast('This browser can’t print from the app. Open the app in Chrome or Safari and try again.')}}
 /* printing something else later should print the page, not the old list; phones can still be preparing the list when print() returns, so it is cleared on the next tap */
 document.addEventListener('pointerdown',()=>{if(!document.body.classList.contains('plisting'))return;document.body.classList.remove('plisting');$('#plist').innerHTML='';document.title=farmName()},true);
+
+/* ---------- printed reports: calving book, treatment record, sale sheet ---------- */
+const prD=s=>{const d=pd(s);return d?d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}).replace(/ /g,'\u00a0'):''};
+const tagCmp=(a,b)=>String(a.tag).localeCompare(String(b.tag),undefined,{numeric:true});
+/* cols: [heading, text of a row, css class]; a column that is blank on every row is left out. write: [heading, width] boxes to fill in by hand */
+function prTable(L,cols,write=[],spare=0){const C=cols.map(([h,f,c])=>({h,c:c||'',v:L.map(a=>f(a)||'')})).filter(c=>c.v.some(Boolean)),blank=n=>'<td></td>'.repeat(n);
+ return `<table><thead><tr><th>Tag</th>${C.map(c=>`<th>${c.h}</th>`).join('')}${write.map(([h,w])=>`<th style="width:${w}">${h}</th>`).join('')}</tr></thead><tbody>${L.map((a,i)=>`<tr><td class="t">${esc(a.tag)}${a.name?`<small>${esc(a.name)}</small>`:''}</td>${C.map(c=>`<td class="${c.c}">${esc(c.v[i])}</td>`).join('')}${blank(write.length)}</tr>`).join('')}${`<tr><td class="t">&nbsp;</td>${blank(C.length+write.length)}</tr>`.repeat(spare)}</tbody></table>`}
+/* the window asking what to print: note(values) is the line kept up to date under the form, make(values) returns the page, or '' when there is nothing to print */
+function printDlg(head,body,title,note,make){openDlg(`<form id="plf"><div class="dh"><h3 style="margin:0">${head}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db"><div class="form">${body}
+ <label class="wide"><span>Title</span><input name="title" autocomplete="off" placeholder="${esc(title)}"></label></div><p id="pl-n" role="status" style="margin:12px 0 0"></p><p class="note">To keep a copy instead of printing, choose Save as PDF as the printer.</p></div><div class="df"><button class="btn p">Print</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ const val=()=>Object.fromEntries(new FormData($('#plf'))),up=()=>{$('#pl-n').innerHTML=note(val())};$('#plf').addEventListener('input',up);$('#plf').addEventListener('change',up);up();
+ $('#plf').onsubmit=e=>{e.preventDefault();const v=val(),t=v.title.trim()||title,h=make(v);if(h)printDoc(`<h1>${esc(t)}</h1>${h}`,t)}}
+
+/* the pregnancy a cow or heifer is carrying, as far as the records show: checked bred first, else her latest breeding if it was never checked.
+   A calf counts as born from a breeding only when it came within 83 days of the due date or later, so calving just after the bull went in doesn't hide her */
+function carrying(a){const t=today();const L=S.breeding.filter(b=>b.cow===a.tag&&pd(b.date)&&b.result!=='Open').map(b=>({b,due:expCalv(b),sure:b.result==='Bred'}))
+  .filter(x=>{const b=x.b,exact=num(b.fetalAge)!=null&&b.checkDate,last=exact||b.method!=='Natural'?x.due:b.exposureEnd?addDays(b.exposureEnd,283):addDays(x.due,60);
+   return !S.calving.some(c=>c.dam===a.tag&&c.date>=addDays(x.due,-83))&&addDays(last>x.due?last:x.due,30)>=t});
+ const lb=latestBreed(a.tag);return L.filter(x=>x.sure).sort((p,q)=>p.due<q.due?-1:1)[0]||L.find(x=>x.b===lb)||null}
+function calvBookDlg(){const all=S.animals.filter(a=>a.status==='Active'&&isF(a)&&!isCalfClass(a)).map(a=>({a,tag:a.tag,name:a.name,p:carrying(a)})).filter(x=>x.p).sort((x,y)=>x.p.due<y.p.due?-1:x.p.due>y.p.due?1:tagCmp(x,y));
+ if(!all.length){toast('No bred cows to print. Add breeding records or preg checks first.');return}
+ const pick=v=>all.filter(x=>!v.to||x.p.due<=v.to),first=all[0].p.due;
+ const watch=({a,p})=>{const c=S.calving.filter(c=>c.dam===a.tag).sort((x,y)=>x.date<y.date?1:-1)[0];return [p.sure?'':'Not preg checked',!c&&a.type!=='Cow'?'First calf':'',c&&easeN(c.ease)>2?`${c.ease.replace(/^\d\s*\W\s*/,'')} in ${yr(c.date)}`:'',c&&c.outcome&&c.outcome!=='Alive'?`Lost calf in ${yr(c.date)}`:'',...badScores(a)].filter(Boolean).join(' · ')};
+ printDlg('Print calving book',`${segBox('ord','Order',['Tag'],'','Due date')}<label class="wide"><span>Cows due up to</span><input type="date" name="to" value="${addDays(first,150)}"></label>`,`Calving book ${yr(first)}`,
+  v=>{const L=pick(v),n=L.filter(x=>!x.p.sure).length,r=all.length-L.length;return L.length?`<b>${L.length} ${L.length===1?'cow or heifer':'cows and heifers'}</b>, due ${dshort(L[0].p.due)}${L.length>1?' to '+dshort(L[L.length-1].p.due):''}.${n?` ${n} not preg checked.`:''}${r?` ${r} due later ${r===1?'is':'are'} left out.`:''}`:'<span class="warn">None are due by that date.</span>'},
+  v=>{const L=pick(v);if(!L.length)return '';const ds=L.map(x=>x.p.due);if(v.ord==='Tag')L.sort(tagCmp);const bull=L.some(({p})=>p.b.method==='Natural'&&!(p.b.checkDate&&num(p.b.fetalAge)!=null));
+   return `<p>${esc(farmName())} · ${L.length} head · due ${dshort(ds[0])} to ${dshort(ds[ds.length-1])} · printed ${dshort(today())}${bull?'<br>With a bull, the due date counts from the day he went in unless the preg check gave days bred, so some may calve later.':''}</p>`+
+    prTable(L,[['Due',x=>pd(x.p.due).toLocaleDateString(undefined,{month:'short',day:'numeric'}),'n'],['Bred to',x=>x.p.b.sire],['Pasture',x=>x.a.pasture],['Watch for',watch]],[['Born','17mm'],['Calf tag','20mm'],['H / B','11mm'],['Weight','15mm'],['Notes','36mm']],6)})}
+
+function treatRecDlg(){if(!S.health.length){toast('No health records to print yet.');return}const t=today();
+ /* animals given the same thing on the same day share one line, even when they were entered one at a time */
+ const merge=L=>{const m=new Map();L.forEach(x=>{const h=x.h,k=JSON.stringify([h.date.slice(0,10),...['kind','product','lot','dose','route','withdrawal','reason','by'].map(f=>String(h[f]??'').trim())]),o=m.get(k);if(o)o.tags=[...new Set([...o.tags,...x.tags])];else m.set(k,{...x})});return [...m.values()].map(x=>({...x,tags:[...x.tags].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}))};
+ const pick=v=>{const g=v.tag.trim().toLowerCase();return merge(S.health.filter(h=>pd(h.date)&&(!v.from||h.date>=v.from)&&(!v.to||h.date.slice(0,10)<=v.to)&&(!v.kind||h.kind===v.kind)).map(h=>({h,tags:healthTags(h).filter(x=>!g||x.toLowerCase()===g)})).filter(x=>x.tags.length)).sort((x,y)=>x.h.date<y.h.date?-1:x.h.date>y.h.date?1:0)};
+ const heads=L=>new Set(L.flatMap(x=>x.tags)).size,cnt=L=>`${L.length} ${L.length===1?'treatment':'treatments'} · ${heads(L)} ${heads(L)===1?'animal':'animals'}`;
+ printDlg('Print treatment record',`<label><span>From</span><input type="date" name="from" value="${t.slice(0,4)}-01-01"></label><label><span>To</span><input type="date" name="to" value="${t}"></label>
+  <label><span>Type</span><select name="kind"><option value="">All types</option>${[...new Set(S.health.map(h=>h.kind).filter(Boolean))].sort().map(k=>`<option>${esc(k)}</option>`).join('')}</select></label><label><span>Only this animal</span><input name="tag" list="tags" autocomplete="off" placeholder="All animals"></label>`,'Treatment record',
+  v=>{const L=pick(v);return L.length?`<b>${cnt(L)}</b>`:'<span class="warn">No health records match.</span>'},
+  v=>{const L=pick(v);if(!L.length)return '';
+   const C=[['Treatment',h=>h.kind],['Product',h=>[h.product,h.lot?'lot '+h.lot:''].filter(Boolean).join(', ')],['Dose',h=>[h.dose,h.route].filter(Boolean).join(' ')],['Withdrawal ends',h=>num(h.withdrawal)===0?'None':prD(wdEnd(h)),'n'],['Reason',h=>h.reason],['Given by',h=>h.by]].map(([h,f,c])=>({h,c:c||'',v:L.map(x=>f(x.h)||'')})).filter(c=>c.v.some(Boolean));
+   return `<p>${esc(farmName())} · ${v.from?dshort(v.from):'start of records'} to ${dshort(v.to||t)}${v.kind?' · '+esc(v.kind):''} · ${cnt(L)} · printed ${dshort(t)}</p>
+   <table class="tr"><thead><tr><th>Date</th><th>Animals</th>${C.map(c=>`<th>${c.h}</th>`).join('')}</tr></thead>${L.map((x,i)=>{const many=x.tags.length>6;return `<tbody><tr><td class="n">${prD(x.h.date)}</td><td><b>${many?x.tags.length+'\u00a0head':esc(x.tags.join(', '))}</b></td>${C.map(c=>`<td class="${c.c}">${esc(c.v[i])}</td>`).join('')}</tr>${many?`<tr class="tl"><td colspan="${C.length+2}">${esc(x.tags.join(', '))}</td></tr>`:''}</tbody>`}).join('')}</table>`})}
+
+/* for a buyer or sale barn: leaves out marks, scores, notes and prices */
+function saleSheetDlg(an){const t=today(),wt=a=>{const w=lastW(a.tag);return w&&num(w.weight)?w:null};
+ const hold=d=>an.map(a=>({a,e:S.health.filter(h=>healthTags(h).includes(a.tag)).map(wdEnd).filter(e=>e&&e>=d).sort().pop()})).filter(x=>x.e).sort((x,y)=>tagCmp(x.a,y.a));
+ const holdTxt=d=>{const by=new Map();hold(d).forEach(x=>by.set(x.e,[...(by.get(x.e)||[]),x.a.tag]));return [...by].sort((x,y)=>x[0]<y[0]?-1:1).map(([e,g])=>`${g.join(', ')} until ${dshort(e)}`).join('; ')};
+ printDlg(`Print a sale sheet for ${an.length} ${an.length===1?'animal':'animals'}`,`<label><span>Sale date</span><input type="date" name="date" value="${t}"></label><label><span>Buyer or sale barn</span><input name="buyer" autocomplete="off"></label>${segBox('shots','Shots given',['All on record','Leave out'],'','Last 12 months')}${segBox('ord','Order',['Heaviest first'],'','Tag')}`,'Cattle for sale',
+  v=>{const no=an.filter(a=>!wt(a)).length,w=holdTxt(v.date||t);return [no?`${no} of ${an.length} ${no===1?'has':'have'} no weight on record.`:'Uses each animal’s latest weight.',w?`<span class="warn"><b>In meat withdrawal:</b> ${esc(w)}. This is printed on the sheet.</span>`:''].filter(Boolean).join('<br>')},
+  v=>{const L=[...an].sort((x,y)=>(v.ord?(num(wt(y)?.weight)||0)-(num(wt(x)?.weight)||0):0)||tagCmp(x,y)),d=v.date||t,W=L.map(wt).filter(Boolean),w=W.map(x=>num(x.weight)),tot=sum(w),oneDay=new Set(W.map(x=>x.date)).size===1;
+   const from=v.shots?'':addDays(t,-365),name=h=>`${h.product||h.kind} (${prD(h.date)})`;
+   const shots=new Map(L.map(a=>[a.tag,v.shots==='Leave out'?[]:[...new Set(S.health.filter(h=>['Vaccination','Treatment','Deworming','Implant'].includes(h.kind)&&pd(h.date)&&h.date>=from&&healthTags(h).includes(a.tag)).sort((x,y)=>x.date<y.date?-1:1).map(name))]]));
+   /* shots every animal on the sheet had are said once */
+   const every=L.length>1?shots.get(L[0].tag).filter(s=>L.every(a=>shots.get(a.tag).includes(s))):[],hd=holdTxt(d);
+   const preg=a=>{if(!isF(a)||isCalfClass(a))return '';const p=carrying(a);if(p)return p.sure?'Bred, due '+prD(p.due):'Exposed, not checked';const b=latestBreed(a.tag);return b?.result==='Open'&&!S.calving.some(c=>c.dam===a.tag&&c.date>b.date)?'Open':''};
+   return `<p>${esc(farmName())}</p><div class="fill"><span>Sale date: ${dshort(d)}</span><span>Buyer: ${esc(v.buyer.trim())}</span></div>
+   <p class="big"><b>${L.length} head</b>${w.length?` · average <b>${nf(tot/w.length)} lb</b>${w.length<L.length?` (${w.length} of ${L.length} weighed)`:` · total <b>${nf(tot)} lb</b>`}${oneDay?' · weighed '+dshort(W[0].date):''}`:''}</p>${every.length?`<p><b>All head had:</b> ${esc(every.join(', '))}</p>`:''}${hd?`<p><b>In meat withdrawal:</b> ${esc(hd)}</p>`:''}`+
+    prTable(L,[['EID',a=>a.eid],['Class',a=>a.type,'n'],['Breed',a=>a.breed],['Born',a=>prD(a.dob),'n'],['Age',a=>a.dob?ageTxt(a.dob):'','n'],['Weight',a=>wt(a)?nf(num(wt(a).weight))+' lb':'','n'],['Weighed',a=>oneDay?'':prD(wt(a)?.date),'n'],['Sire',a=>a.sire],['Bred or open',preg],[every.length?'Other shots':'Shots given',a=>shots.get(a.tag).filter(s=>!every.includes(s)).join(', ')]])})}
 
 /* graft a calf onto another cow, or mark it a bottle calf; its dam stays its dam, only the weaning credit moves */
 function graftDlg(a){const cur=isBottle(a.raisedBy)?'Bottle':a.raisedBy?'Another cow':'';
