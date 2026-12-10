@@ -30,7 +30,7 @@ header{background:var(--redbg);color:#fff;padding:18px max(4vw,14px) 0}
 .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;max-width:1240px;margin:auto}
 .brand{display:flex;gap:12px;align-items:center}.brand h1{font-size:30px}
 .brand small{display:block;font:500 14px Barlow;opacity:.8}
-.mode{font-size:13px;opacity:.85;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 10px}
+.mode{font:500 14px/1.2 Barlow,sans-serif;color:inherit;background:none;cursor:pointer;white-space:nowrap;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:5px 12px;min-height:32px}.mode.wait{background:var(--tag);border-color:var(--tag);color:var(--tagink);font-weight:700}
 nav{display:flex;gap:2px;overflow-x:auto;max-width:1240px;margin:14px auto 0;scrollbar-width:none}
 nav a{flex:none;color:#fff;text-decoration:none;padding:10px 14px;font-weight:600;border-radius:8px 8px 0 0;opacity:.85}
 nav a:hover{opacity:1;background:rgba(255,255,255,.1)}nav a.on{background:var(--bg);color:var(--ink);opacity:1}
@@ -120,7 +120,7 @@ body.connecting nav,body.connecting .fab{display:none!important}
 .moregrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.moregrid .btn{padding:18px 14px;font-size:18px;justify-content:center;text-align:center;text-decoration:none;color:inherit}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick .btn{padding:20px 10px;font-size:17px;font-weight:600;justify-content:center;text-align:center}
 @media(max-width:600px){
- header{padding-top:12px}header .top{flex-wrap:nowrap}.mode{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48vw}
+ header{padding-top:12px}header .top{flex-wrap:nowrap}.mode{flex:none;min-height:40px}
  nav{position:fixed;inset-inline:0;bottom:0;z-index:30;margin:0;max-width:none;gap:0;overflow:visible;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.08)}
  nav a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mute);padding:8px 2px 9px;border-radius:0;font-size:12px;opacity:1}
  nav a.x{display:none}nav a.more{display:flex}nav .lw{display:none}nav .ls{display:inline}nav .ni{display:block;font-size:21px;line-height:1.1}
@@ -174,7 +174,7 @@ dialog::backdrop{background:rgba(20,10,5,.55)}
 .facts div span{display:block;font-size:13px;color:var(--mute)}
 .sec{margin-top:22px}.sec h3{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1a17;color:#fff;padding:10px 16px;border-radius:10px;display:flex;gap:12px;align-items:center;z-index:9;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-.toast button{background:none;border:0;color:var(--tag);font:700 15px Barlow;cursor:pointer;min-height:32px}
+.toast[hidden]{display:none}.toast button{background:none;border:0;color:var(--tag);font:700 15px Barlow;cursor:pointer;min-height:32px}
 .ped{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));grid-auto-rows:minmax(46px,auto);gap:4px 22px;min-width:660px;margin-top:6px}
 .pn{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 10px;border-left:3px solid var(--line);position:relative}
 .pn.ps{border-color:#8fc0e8}.pn.pd{border-color:var(--tag)}.pn.p0{border-color:var(--red)}
@@ -194,6 +194,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)
 #ask{width:min(400px,92vw)}#ask .df{justify-content:flex-end}
 .almore{display:none}
 @media(max-width:600px){
+ .toast{left:12px;right:88px;transform:none;bottom:calc(84px + env(safe-area-inset-bottom));z-index:32;justify-content:space-between}
  .dash{display:flex;flex-direction:column;gap:14px}.dash>*{margin:0}.dash .g2{display:contents}
  .dash .att{order:1}.dash .kpis{order:2}.dash .chart{order:3}
  .dash .hw,.dash .sub{display:none}.dash .card{padding:14px}.dash .att h4{margin:16px 0 0;font-size:15px}.dash .att h3{margin:0}.dash .att h3+h4{margin-top:8px}
@@ -239,7 +240,7 @@ addEventListener('load',()=>setTimeout(()=>{const m=document.getElementById('mai
 <header>
  <div class="top">
   <div class="brand"><span class="tag" aria-hidden="true" style="cursor:default">CC</span><div><h1 id="farm">Cow-Calf Records</h1><small>Herd, breeding, calving, health and money in one tally book</small></div></div>
-  <span class="mode" id="mode">Saved in this browser</span>
+  <button type="button" class="mode" id="mode" data-act="mode">Loading…</button>
  </div>
  <nav id="nav"></nav>
 </header>
@@ -306,11 +307,15 @@ async function retry(fn){for(let i=0;i<4;i++){try{return await fn()}catch(e){if(
 async function put(col,rec,quiet){rec.updated=new Date().toISOString();const L=S[col],i=L.findIndex(x=>x.id===rec.id);if(i>=0)L[i]=rec;else L.push(rec);
  if(db){try{await retry(()=>db.collection(col).doc(rec.id).set(JSON.parse(JSON.stringify(rec))))}catch(e){toast('Not saved: '+(e?.code==='quota_exceeded'?'storage is full':e?.message||'error'))}}else if(GAS)gaQueue([{op:'up',c:col,r:rec}]);else saveLocal();gsDirty(col);if(!quiet)render()}
 async function remove(col,id,quiet){S[col]=S[col].filter(x=>x.id!==id);if(db){try{await retry(()=>db.collection(col).doc(id).delete())}catch(e){toast('Not deleted: '+(e?.message||'error'))}}else if(GAS)gaQueue([{op:'rm',c:col,id}]);else saveLocal();gsDirty(col);if(!quiet)render()}
-async function bulk(items,label){let n=0;const show=()=>{$('#mode').textContent=`${label} ${n}/${items.length}`};
+async function bulk(items,label){let n=0;const show=()=>modeSet(`${label} ${n}/${items.length}`);
  if(GAS){const ts=new Date().toISOString();const by={};items.forEach(([c,r])=>{r.updated=ts;const L=S[c],i=L.findIndex(x=>x.id===r.id);if(i>=0)L[i]=r;else L.push(r);(by[c]=by[c]||[]).push(r)});gaQueue(Object.keys(by).flatMap(c=>by[c].map(r=>({op:'up',c,r}))));render();return}
  if(!db){items.forEach(([c,r])=>{const L=S[c],i=L.findIndex(x=>x.id===r.id);if(i>=0)L[i]=r;else L.push(r)});saveLocal();new Set(items.map(x=>x[0])).forEach(gsDirty);render();return}
  for(let i=0;i<items.length;i+=6){await Promise.all(items.slice(i,i+6).map(([c,r])=>put(c,r,1).then(()=>{n++})));show()}setMode();render()}
-function setMode(){$('#mode').textContent=GAS?gaStatus():db?'Saved to your shared records':'Saved in this browser only'}
+/* the save note in the header: a word or two, with the full story when it is tapped. k: ok = saved, wait = needs signal or attention */
+function modeSet(s,long,k){const m=$('#mode');m.textContent=(k==='ok'?'✓ ':'')+s;m.className=k==='wait'?'mode wait':'mode';m.title=m.dataset.long=long||s}
+function setMode(){if(GAS){modeSet(...gaStatus());return}if(!db){modeSet('On this device only','Saved in this browser only. Download a backup from Data now and then.');return}
+ if(gsCfg()?.sheetId)gsShow();else modeSet('Saved','Everything is saved to your shared records.','ok')}
+function modeTap(){const go=GAS&&GA.outbox.length&&navigator.onLine!==false;if(go){GA.retry=0;clearTimeout(GA.timer);gaSend()}toast($('#mode').dataset.long+(go&&GA.sendErr?' Trying again now.':''))}
 function subscribe(){let timer=setTimeout(()=>toast('Records can’t be reached yet — showing what this view has.'),10000);
  NAMES.forEach(n=>db.collection(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){got[n]=1;if(NAMES.every(k=>got[k]))clearTimeout(timer)}sched()},e=>{clearTimeout(timer);toast('Live records stopped: '+(e?.message||e?.code))}))}
 let rq=0;function sched(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
@@ -345,7 +350,7 @@ async function gsFlush(){const cfg=gsCfg();if(!cfg?.sheetId||!GS.mcp||!GS.dirty.
  try{if(!Object.keys(GS.grid).length)await gsMeta(cfg.sheetId);await gsEnsureTabs(cfg.sheetId,cols);for(const c of cols)await gsPushCol(cfg.sheetId,c);GS.err='';GS.when=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});GS.msg=''}
  catch(e){cols.forEach(c=>GS.dirty.add(c));GS.err=gsErrText(e);GS.msg=''}
  GS.busy=false;gsShow()}
-function gsShow(){const el=$('#gsStat');if(el)el.textContent=gsStatus();const m=$('#mode');if(m&&db&&gsCfg()?.sheetId)m.textContent='Saved to your shared records'+(GS.err?' · Google Sheet copy paused':GS.msg?' · copying to Google Sheets…':' · copied to Google Sheets')}
+function gsShow(){const el=$('#gsStat');if(el)el.textContent=gsStatus();if(db&&gsCfg()?.sheetId)modeSet(GS.err?'Saved · sheet copy paused':'Saved','Everything is saved to your shared records. '+gsStatus(),GS.err?'wait':'ok')}
 function gsStatus(){const cfg=gsCfg();if(!cfg?.sheetId)return 'Not linked yet.';if(!GS.mcp)return 'Linked to '+(cfg.title||'a sheet')+'. Open this page on claude.ai to keep the sheet up to date.';return GS.err?GS.err:GS.msg?GS.msg:GS.dirty.size?'Changes waiting to copy…':GS.when?`Up to date with “${cfg.title||'your sheet'}” (last copy ${GS.when}).`:`Linked to “${cfg.title||'your sheet'}”. New changes are copied automatically.`}
 async function gsLink(){const u=$('#gsUrl')?.value||'';const id=gsIdOf(u);if(!id){toast('Paste the link of a Google Sheet (it contains /spreadsheets/d/…).');return}
  if(!GS.mcp){toast('Google Sheets can only be reached when this page is open on claude.ai.');return}
@@ -413,7 +418,7 @@ function gaRecs(c,V){if(!V||V.length<1)return[];const lab={};(SCH[c]?gsKeys(c):[
  for(const row of V.slice(1)){const r={};hk.forEach((k,i)=>{if(!k)return;let v=row[i];if(v==null||v==='')return;if(k==='id'||k==='updated'){r[k]=String(v).trim();return}
   if(SCH[c])v=gsVal(c,k,v,undefined);else{v=String(v);if(/^[\[{]/.test(v)){try{v=JSON.parse(v)}catch(e){}}else if(v==='TRUE'||v==='FALSE')v=v==='TRUE';else if(/^'[=+\-@]/.test(v))v=v.slice(1)}
   if(v!==''&&v!=null)r[k]=v});if(r.id)out.push(r)}return out}
-async function gaLoad(quiet){if(GA.loading)return;GA.loading=true;if(!quiet)$('#mode').textContent='Loading from your Google Sheet…';else setMode();
+async function gaLoad(quiet){if(GA.loading)return;GA.loading=true;if(!quiet)modeSet('Loading…','Loading your records from your Google Sheet.');else setMode();
  try{const res=await gaRun('loadAll',GA_COLS.map(gaTab));GA.url=res.url||'';GA.title=res.title||'';GA_COLS.forEach(c=>{S[c]=gaRecs(c,res.tabs[gaTab(c)])});gaReapply();gaPersist();GA.loaded=Date.now();GA.err=''}
  catch(e){GA.err=(GA_COLS.some(c=>S[c].length)?'Showing the copy saved on this phone — your Google Sheet could not be reached just now. New entries are kept on the phone and sent when it can be reached. Details: ':'Could not read the Google Sheet: ')+(e?.message||e)}
  GA.loading=false;setMode();gaBanner();if(!document.querySelector('dialog[open]'))render()}
@@ -436,10 +441,11 @@ async function gaSend(){if(GA.sending||!GA.outbox.length)return;GA.sending=true;
   GA.retry=0;GA.sendErr=''}
  catch(e){GA.sendErr=String(e?.message||e);GA.retry=Math.min(GA.retry+1,6);clearTimeout(GA.timer);GA.timer=setTimeout(gaSend,[5,10,20,30,60,120][GA.retry-1]*1000)}
  GA.sending=false;setMode();if(GA.outbox.length&&!GA.sendErr){clearTimeout(GA.timer);GA.timer=setTimeout(gaSend,50)}}
-function gaStatus(){const n=GA.outbox.length;if(GA.err&&!GA.loaded&&!n)return 'Google Sheet not reachable';if(!n)return GA.loading?'Checking your Google Sheet…':'Saved to your Google Sheet';
- return GA.sendErr?(navigator.onLine===false?`No signal · ${n} change${n>1?'s':''} saved on this phone`:`${n} change${n>1?'s':''} waiting to send · will retry`):`Sending ${n} change${n>1?'s':''}…`}
+function gaStatus(){const n=GA.outbox.length,c=`${n} ${n===1?'change':'changes'}`,off=navigator.onLine===false;
+ if(!n)return GA.loading?['Checking…','Checking your Google Sheet for changes. Nothing is waiting to send.']:GA.err&&!GA.loaded?[off?'No signal':'Not connected','Your Google Sheet can’t be reached, so this is the copy on this phone. Nothing is waiting to send.','wait']:['Saved','Everything is saved to your Google Sheet.','ok'];
+ return off?[`No signal · ${n} waiting`,`${c} kept on this phone. Will go to your Google Sheet when you have signal and the app is open.`,'wait']:GA.sendErr?[`${n} waiting`,`${c} kept on this phone, not in your Google Sheet yet.`,'wait']:[`Sending ${n}…`,`Sending ${c} to your Google Sheet.`]}
 if(GAS){addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(GA.outbox.length){GA.retry=0;gaSend()}if(Date.now()-GA.loaded>30000&&!document.querySelector('dialog[open]'))gaLoad(1)});
- addEventListener('online',()=>{GA.retry=0;gaSend()})}
+ addEventListener('online',()=>{GA.retry=0;setMode();gaSend()});addEventListener('offline',setMode)}
 async function gsUnlink(){const cfg=gsCfg();if(!cfg)return;GS.dirty.clear();GS.err='';GS.when='';await remove('settings','gsheet');toast('The app no longer copies to that sheet. The sheet itself is untouched.')}
 
 /* ---------- derived ---------- */
@@ -1135,6 +1141,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span[aria-hidden]').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
+ else if(a==='mode')modeTap();
  else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();
  else if(a==='saleGo'){location.hash='herd';toast('Tick the animals you are selling, then press Sale sheet…')}
  else if(a==='selLot')lotMany(S.animals.filter(x=>UI.sel.has(x.id)));
@@ -1169,7 +1176,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='pushLocal'){try{const j=JSON.parse(localStorage.getItem(LS)||'{}');const it=[];NAMES.forEach(n=>(j[n]||[]).forEach(r=>r&&r.id&&it.push([n,r])));await bulk(it,'Adding');localStorage.removeItem(LS);toast(it.length+' records added.')}catch(e){toast('Could not read this browser’s records.')}}
  else if(a==='sample'){if(!sampleOk()){toast('The sample herd only loads into an empty herd.');render();return}await loadSample()}
  else if(a==='eraseAsk')eraseDlg();
- else if(a==='eraseGo'){if(!eraseTyped())return;closeDlg();const it=NAMES.flatMap(n=>S[n].map(r=>[n,r.id]));if(db){let k=0;for(let i=0;i<it.length;i+=6){await Promise.all(it.slice(i,i+6).map(([n,id])=>retry(()=>db.collection(n).doc(id).delete()).catch(()=>{})));k+=6;$('#mode').textContent=`Erasing ${Math.min(k,it.length)}/${it.length}`}setMode()}if(GAS)gaQueue(GA_COLS.flatMap(n=>S[n].map(r=>({op:'rm',c:n,id:r.id}))));const keepGs=S.settings.find(s=>s.id==='gsheet');NAMES.forEach(n=>S[n]=[]);if(keepGs&&db)await put('settings',keepGs,1);saveLocal();GS_COLS.forEach(gsDirty);render();toast('All records erased.')}
+ else if(a==='eraseGo'){if(!eraseTyped())return;closeDlg();const it=NAMES.flatMap(n=>S[n].map(r=>[n,r.id]));if(db){let k=0;for(let i=0;i<it.length;i+=6){await Promise.all(it.slice(i,i+6).map(([n,id])=>retry(()=>db.collection(n).doc(id).delete()).catch(()=>{})));k+=6;modeSet(`Erasing ${Math.min(k,it.length)}/${it.length}`)}setMode()}if(GAS)gaQueue(GA_COLS.flatMap(n=>S[n].map(r=>({op:'rm',c:n,id:r.id}))));const keepGs=S.settings.find(s=>s.id==='gsheet');NAMES.forEach(n=>S[n]=[]);if(keepGs&&db)await put('settings',keepGs,1);saveLocal();GS_COLS.forEach(gsDirty);render();toast('All records erased.')}
 });
 /* preg check many cows at once. Each cow's breeding records still waiting for a check (no result yet, bred before the check date)
    get the check date, result and fetal age. With a fetal age and more than one waiting record (AI then bull), the one closest to
@@ -1430,7 +1437,7 @@ async function loadSample(){let s=7;const R=()=>(s=s*16807%2147483647)/214748364
  await bulk(it,'Loading sample');toast(`Sample herd loaded: ${it.filter(x=>x[0]==='animals').length} animals.`);location.hash='dashboard'}
 
 /* ---------- start ---------- */
-function showConnect(){document.body.classList.add('connecting');$('main').innerHTML=connectView();$('#conn').onsubmit=connectGo;$('#mode').textContent='Not connected yet'}
+function showConnect(){document.body.classList.add('connecting');$('main').innerHTML=connectView();$('#conn').onsubmit=connectGo;modeSet('Not connected yet')}
 if(HOSTED&&!GAS)showConnect();
 else if(GAS){const c=lsGet(GA_CACHE);if(c&&c.S){GA_COLS.forEach(k=>S[k]=Array.isArray(c.S[k])?c.S[k]:[]);gaReapply()}setMode();render();gaLoad(c&&c.S?1:0);if(GA.outbox.length)gaSend()}else{loadLocal();setMode();render()}
 if(!GAS&&window.claude&&typeof claude.use==='function'){claude.use('db').then(d=>{if(!d)return;db=d;NAMES.forEach(n=>S[n]=[]);setMode();render();subscribe()}).catch(()=>{});
