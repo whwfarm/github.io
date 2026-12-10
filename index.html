@@ -190,6 +190,19 @@ dialog::backdrop{background:rgba(20,10,5,.55)}
 .cl .tag{font-size:14px;padding:8px 6px 3px;min-width:36px;cursor:pointer}
 .sel{display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--soft);padding:8px 10px;border-radius:10px;margin-bottom:10px}.sel.on{display:flex}
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)}
+.acts{display:flex;gap:8px;margin:0 0 14px}.acts .btn{flex:1;justify-content:center;padding:0 8px}
+#ask{width:min(400px,92vw)}#ask .df{justify-content:flex-end}
+.almore{display:none}
+@media(max-width:600px){
+ .dash{display:flex;flex-direction:column;gap:14px}.dash>*{margin:0}.dash .g2{display:contents}
+ .dash .att{order:1}.dash .kpis{order:2}.dash .chart{order:3}
+ .dash .hw,.dash .sub{display:none}.dash .card{padding:14px}.dash .att h4{margin:16px 0 0;font-size:15px}.dash .att h3{margin:0}.dash .att h3+h4{margin-top:8px}
+ .dash .kpis{grid-template-columns:1fr 1fr;gap:10px}.dash .kpi{padding:10px 12px}.dash .kpi:last-child:nth-child(odd){grid-column:1/-1}
+ .alerts:not(.all) .xm{display:none}.almore{display:inline-flex;margin-top:8px}
+ dialog .facts{grid-template-columns:1fr 1fr;gap:8px 14px;margin:0 0 12px}dialog .facts div{overflow-wrap:anywhere;line-height:1.3}
+ .dh .tag.big{font-size:32px;padding:17px 12px 6px;min-width:72px}.dh:has(.tag.big){padding:12px 16px}.db:has(>.acts){padding:14px 16px}
+ .dfa{padding:10px 14px;gap:6px}.dfa .btn{font-size:14px;padding:0 6px;flex:1 1 auto;justify-content:center;white-space:nowrap}.db:has(>.acts) .sec td{white-space:nowrap;padding:8px 8px 8px 0}.dfa .btn[data-act=close]{display:none}
+}
 /* printed chute list: kept off the screen; when body has .plisting, it is the only thing printed */
 #plist{display:none}
 @media print{
@@ -233,6 +246,7 @@ addEventListener('load',()=>setTimeout(()=>{const m=document.getElementById('mai
 <button class="fab" data-act="quick" aria-label="Quick entry: new calf, treatment, weight…">+</button>
 <datalist id="tags"></datalist>
 <dialog id="dlg"></dialog>
+<dialog id="ask" aria-labelledby="ask-h"><div class="dh"><h3 id="ask-h" style="margin:0">Leave without saving?</h3></div><div class="db">What you typed here hasn’t been saved.</div><div class="df"><button class="btn d" id="ask-no">Discard it</button><button class="btn p" id="ask-yes" autofocus>Keep editing</button></div></dialog>
 <div id="toast" class="toast" hidden></div>
 <div id="plist"></div>
 <script>
@@ -468,7 +482,7 @@ function navHtml(v){return VIEWS.map(([k,l])=>`<a href="#${k}" class="${k===v?'o
 function moreView(){const x=VIEWS.filter(([k])=>!PRIMARY.includes(k));return `<div class="head"><div><h2>More</h2><p>Everything else in your records.</p></div></div><div class="moregrid">${x.map(([k,l])=>`<a class="btn" href="#${k}">${l}</a>`).join('')}</div>`}
 const QUICK=[['calving','New calf'],['health','Treat / vaccinate'],['weights','Weigh'],['breeding','Breed / preg check'],['animals','Add animal'],['tasks','Task']];
 function quickDlg(){openDlg(`<div class="dh"><h3 style="margin:0">Quick entry</h3><button class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db"><div class="quick">${QUICK.map(([c,l])=>`<button class="btn" data-add="${c}">${l}</button>`).join('')}</div></div>`)}
-const chip=(t,m)=>{if(!t)return '<span class="muted">—</span>';const a=A.get(t);return a?`<button class="tag${a.sex==='Male'?' m':''}${a.status!=='Active'?' x':''}" data-tag="${esc(t)}" title="Open ${esc(t)}">${esc(t)}</button>`:`<span class="pill">${esc(t)}</span>`};
+const chip=(t,m)=>{if(!t)return '<span class="muted">—</span>';const a=A.get(t);return a?`<button type="button" class="tag${a.sex==='Male'?' m':''}${a.status!=='Active'?' x':''}" data-tag="${esc(t)}" title="Open ${esc(t)}">${esc(t)}</button>`:`<span class="pill">${esc(t)}</span>`};
 const chips=s=>healthTags({tag:s}).map(t=>chip(t)).join(' ');
 const statusPill=s=>`<span class="pill ${s==='Active'?'ok':s==='Died'?'w':''}">${esc(s||'—')}</span>`;
 const planPill=a=>a.plan?`<span class="pill ${a.plan==='Cull'?'w':a.plan==='Keep'?'ok':''}"${a.planReason?` title="${esc(a.planReason)}"`:''}>${esc(a.plan)}</span>`:'';
@@ -599,12 +613,12 @@ function dashboard(){const t=today(),Y=new Date().getFullYear();const act=S.anim
  const fin=S.finance.filter(f=>yr(f.date)===Y);const net=sum(fin.filter(f=>f.type==='Income').map(f=>f.amount))-sum(fin.filter(f=>f.type!=='Income').map(f=>f.amount));
  const k=[[nf(act.length),'Active head',`${cows.length} cows & bred heifers`],[pct(ss.preg,ss.checked),`Pregnant for ${nextY}`,`${ss.preg} bred · ${ss.open} open · ${ss.pending} unchecked`],[pct(last.calved,last.exposed||last.calved),`Calved in ${last.Y}`,`${last.calves} calves · ${pct(last.assisted,last.calves)} assisted`],[last.adj?nf(last.adj)+' lb':'—',`Avg adj. 205-day (${last.Y})`,last.weaned?`${last.weaned} weaned · ${nf(last.ww)} lb actual`:'Not weighed yet'],[money(net),`Net ${Y} to date`,`${money(sum(fin.filter(f=>f.type==='Income').map(f=>f.amount)))} in`]];
  const al=alerts();
- return `<div class="head"><div><h2>${esc(farmName())} — ${dshort(t)}</h2><p>${S.animals.length?'What needs doing, and how the herd is performing.':'Start by adding animals in Herd, or load the sample herd from Data to see a full year of records.'}</p></div><div class="bar" style="margin:0"><button class="btn" data-add="calving">+ Calving</button><button class="btn" data-add="health">+ Health</button><button class="btn p" data-add="animals">+ Animal</button></div></div>
+ return `<div class="dash"><div class="head"><div><h2><span class="hw">${esc(farmName())} — </span>${dshort(t)}</h2><p class="${S.animals.length?'sub':''}">${S.animals.length?'What needs doing, and how the herd is performing.':'Start by adding animals in Herd, or load the sample herd from Data to see a full year of records.'}</p></div><div class="bar" style="margin:0"><button class="btn" data-add="calving">+ Calving</button><button class="btn" data-add="health">+ Health</button><button class="btn p" data-add="animals">+ Animal</button></div></div>
  <div class="kpis">${k.map(x=>`<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span><small>${x[2]}</small></div>`).join('')}</div>
- <div class="grid g2"><div class="card"><div class="head" style="margin:0 0 6px"><h3 style="margin:0">Calving season by week</h3><select id="season" style="width:auto" aria-label="Calving season">${seasons().map(y=>`<option ${y==last.Y?'selected':''}>${y}</option>`).join('')}</select></div>
+ <div class="grid g2"><div class="card chart"><div class="head" style="margin:0 0 6px"><h3 style="margin:0">Calving season by week</h3><select id="season" style="width:auto" aria-label="Calving season">${seasons().map(y=>`<option ${y==last.Y?'selected':''}>${y}</option>`).join('')}</select></div>
  <p class="note" style="margin:0">Born unassisted, assisted, or lost — and expected due dates still ahead. ${last.periods?`First 21 days: <b>${pct(last.periods[0],last.calves)}</b> of calves.`:''}</p><div class="fig" id="cfig"><svg id="csvg" role="img" aria-label="Calvings per week"></svg></div></div>
- <div class="card"><h3>Needs attention</h3>${al||'<p class="muted">Nothing due. Calvings, withdrawals, preg checks, weaning weights and tasks show up here.</p>'}</div></div>`}
-function alerts(){const t=today(),out=[];const L=(h,items)=>{if(items.length)out.push(`<h4>${h} (${items.length})</h4><ul class="alerts">${items.slice(0,8).join('')}${items.length>8?`<li class="muted">…and ${items.length-8} more</li>`:''}</ul>`)};
+ <div class="card att"><h3>Needs attention</h3>${al||'<p class="muted">Nothing due. Calvings, withdrawals, preg checks, weaning weights and tasks show up here.</p>'}</div></div></div>`}
+function alerts(){const t=today(),out=[];const L=(h,items)=>{if(items.length){const all=UI.alx?.[h],more=items.length>4;out.push(`<h4>${h} (${items.length})</h4><ul class="alerts${more&&!all?'':' all'}">${items.slice(0,8).map((x,i)=>more&&i>2?x.replace('<li>','<li class="xm">'):x).join('')}${items.length>8?`<li class="muted xm">…and ${items.length-8} more</li>`:''}</ul>${more&&!all?`<button class="btn s almore" data-act="alMore" data-h="${esc(h)}">Show more</button>`:''}`)}};
  L('Tasks due',S.tasks.filter(x=>x.done!=='Yes'&&diff(t,x.due)<=7).sort((a,b)=>a.due>b.due?1:-1).map(x=>`<li><input type="checkbox" data-done="${esc(x.id)}" aria-label="Mark done"><span class="${x.due<t?'warn':''}">${dshort(x.due)}</span> ${esc(x.title)} ${x.tag?chip(x.tag):''}</li>`));
  L('Due to calve in 30 days',S.breeding.filter(b=>{if(b.result==='Open'||A.get(b.cow)?.status!=='Active')return false;const e=expCalv(b),d=diff(t,e);return d>=-20&&d<=30&&!S.calving.some(c=>c.dam===b.cow&&c.date>b.date)}).sort((a,b)=>expCalv(a)>expCalv(b)?1:-1).map(b=>{const d=diff(t,expCalv(b));return `<li>${chip(b.cow)} due ${dshort(expCalv(b))} <span class="${d<0?'warn':'muted'}">${d<0?-d+' days overdue':'in '+d+' days'}</span></li>`}));
  const wd={};S.health.forEach(h=>{const e=wdEnd(h);if(e&&e>=t)healthTags(h).forEach(g=>{if(A.get(g)?.status!=='Sold'&&(!wd[g]||wd[g].e<e))wd[g]={e,p:h.product||h.kind}})});
@@ -647,11 +661,13 @@ function animalDetail(tag){const a=A.get(tag);if(!a)return;const t=today();
  /* a heifer born twin to a bull is usually sterile (a freemartin) */
  const fm=a.status==='Active'&&isF(a)&&!calv.length&&lastPreg(tag)!=='Bred'&&tws.some(c=>['Bull calf','Steer'].includes(calfKind(c)));
  const wd=hl.map(wdEnd).filter(e=>e&&e>=t).sort().pop();const lb=br[0];
- const facts=[['Class',a.type],FEMALE.includes(a.type)||['Bull','Bull calf','Steer'].includes(a.type)?null:['Sex',a.sex],['Status',a.status],['Age',ageTxt(a.dob)],['Born',a.dob?dshort(a.dob):'—'],['Breed',a.breed],['Color',a.color],['EID',a.eid],['Pasture',a.pasture],a.lot?['Lot #',a.lot]:null,isTwin(myCalving)?['Twin',tws.map(c=>c.calf).filter(Boolean).length?'With '+tws.map(c=>c.calf).filter(Boolean).join(', '):'Yes']:null,a.raisedBy?['Raised by',isBottle(a.raisedBy)?'Bottle':a.raisedBy+' (grafted)']:null,a.plan?['Mark',a.plan+(a.planReason?' · '+a.planReason:'')]:null,a.udder?['Udder',a.udder]:null,a.feet?['Feet & legs',a.feet]:null,a.temper?['Temperament',a.temper]:null,['Origin',a.origin],['Last weight',ws[0]?nf(num(ws[0].weight))+' lb':'—'],['Birth weight',myCalving?.bw?myCalving.bw+' lb':'—'],['Adj. 205-day',a2?.adj?nf(a2.adj)+' lb':'—'],['Breeding status',lb?`${lb.result||'Pending'}${lb.result!=='Open'?' · due '+dshort(expCalv(lb)):''}`:'—'],a.purchasePrice?['Purchased',`${dshort(a.purchaseDate)} · ${money(num(a.purchasePrice))}`]:null,a.disposalDate?['Left herd',`${dshort(a.disposalDate)}${a.disposalPrice?' · '+money(num(a.disposalPrice)):''} ${a.disposalReason||''}`]:null].filter(Boolean);
+ const facts=[['Class',a.type],FEMALE.includes(a.type)||['Bull','Bull calf','Steer'].includes(a.type)?null:['Sex',a.sex],['Status',a.status],['Age',ageTxt(a.dob)],['Born',a.dob?dshort(a.dob):'—'],['Breed',a.breed],['Color',a.color],['EID',a.eid],['Pasture',a.pasture],a.lot?['Lot #',a.lot]:null,isTwin(myCalving)?['Twin',tws.map(c=>c.calf).filter(Boolean).length?'With '+tws.map(c=>c.calf).filter(Boolean).join(', '):'Yes']:null,a.raisedBy?['Raised by',isBottle(a.raisedBy)?'Bottle':a.raisedBy+' (grafted)']:null,a.plan?['Mark',a.plan+(a.planReason?' · '+a.planReason:'')]:null,a.udder?['Udder',a.udder]:null,a.feet?['Feet & legs',a.feet]:null,a.temper?['Temperament',a.temper]:null,['Origin',a.origin],['Last weight',ws[0]?nf(num(ws[0].weight))+' lb':'—'],['Birth weight',myCalving?.bw?myCalving.bw+' lb':'—'],['Adj. 205-day',a2?.adj?nf(a2.adj)+' lb':'—'],['Breeding status',lb?`${lb.result||'Pending'}${lb.result!=='Open'?' · due '+dshort(expCalv(lb)):''}`:'—'],a.purchasePrice?['Purchased',`${dshort(a.purchaseDate)} · ${money(num(a.purchasePrice))}`]:null,a.disposalDate?['Left herd',`${dshort(a.disposalDate)}${a.disposalPrice?' · '+money(num(a.disposalPrice)):''} ${a.disposalReason||''}`]:null].filter(f=>f&&f[1]&&f[1]!=='—');
  const mini=(col,rows,flds)=>rows.length?`<div class="scroll"><table><tbody>${rows.map(r=>`<tr class="click" data-edit="${col}:${esc(r.id)}">${flds.map(f=>`<td>${f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="muted">None recorded.</p>';
+ const act=(col,def,l)=>`<button class="btn" data-addfor="${col}" data-def='${esc(JSON.stringify(def))}'>${l}</button>`;
+ const acts=a.status==='Active'?`<div class="acts">${act('health',{tag,date:t},'Treat')}${act('weights',{tag,date:t,kind:'Routine'},'Weigh')}${isF(a)&&!isCalfClass(a)?act('calving',{dam:tag},'Calved'):''}</div>`:'';
  const sec=(h,col,def,body)=>`<div class="sec"><h3>${h}<button class="btn s" data-addfor="${col}" data-def='${esc(JSON.stringify(def))}'>+ Add</button></h3>${body}</div>`;
  openDlg(`<div class="dh"><div style="display:flex;gap:16px;align-items:center"><span class="tag big ${a.sex==='Male'?'m':''}" style="cursor:default">${esc(a.tag)}</span><div><h2 style="font-size:30px">${esc(a.name||a.type)}</h2><span class="muted">Dam ${a.dam?chip(a.dam):'—'} · Sire ${a.sire?chip(a.sire):'—'}</span></div></div><button class="btn s" data-act="close" aria-label="Close">✕</button></div>
- <div class="db">${wd?`<p class="warn"><b>In meat withdrawal until ${dshort(wd)}.</b> Do not sell for slaughter before then.</p>`:''}${a.status==='Active'&&a.temper==='Aggressive'?'<p class="warn"><b>Aggressive.</b> Take care around this animal.</p>':''}${fm?'<p class="warn"><b>Twin to a bull calf.</b> Most heifers like this can’t breed. Have her checked before you keep her as a replacement.</p>':''}<div class="facts">${facts.map(([k,v])=>`<div><span>${k}</span>${esc(v||'—')}</div>`).join('')}</div>${a.notes?`<p>${esc(a.notes)}</p>`:''}
+ <div class="db">${acts}${wd?`<p class="warn"><b>In meat withdrawal until ${dshort(wd)}.</b> Do not sell for slaughter before then.</p>`:''}${a.status==='Active'&&a.temper==='Aggressive'?'<p class="warn"><b>Aggressive.</b> Take care around this animal.</p>':''}${fm?'<p class="warn"><b>Twin to a bull calf.</b> Most heifers like this can’t breed. Have her checked before you keep her as a replacement.</p>':''}<div class="facts">${facts.map(([k,v])=>`<div><span>${k}</span>${esc(v||'—')}</div>`).join('')}</div>${a.notes?`<p>${esc(a.notes)}</p>`:''}
  ${isF(a)&&!isCalfClass(a)?sec(`Calving history (${calv.length})`,'calving',{dam:tag},mini('calving',calv,[r=>dshort(r.date),r=>chip(r.calf),r=>esc(calfKind(r))+(isTwin(r)?' <span class="pill">Twin</span>':''),r=>{const b=r.calf?raiserOf(r.calf,r):'';return b===null?'Bottle calf':b&&b!==tag?'Raised by '+chip(b):''},r=>r.bw?esc(r.bw)+' lb':'—',r=>'Ease '+esc(easeN(r.ease)||'—'),r=>{const x=r.calf&&adj205(r.calf);return x?.adj?'Adj 205: '+nf(x.adj)+' lb':''},r=>esc(r.outcome),r=>badScores(r).map(f=>`<span class="pill w">${f}</span>`).join(' ')]))+(grafts.length?`<div class="sec"><h3>Grafted calves raised (${grafts.length})</h3><p>${grafts.map(k=>{const x=adj205(k.tag);return chip(k.tag)+` <small class="muted">${k.dob?'born '+dshort(k.dob):''}${k.dam?' · dam '+esc(k.dam):''}${x?.adj?' · adj 205: '+nf(x.adj)+' lb':''}</small>`}).join('<br>')}</p></div>`:'')+sec('Breeding & preg checks','breeding',{cow:tag,date:t,result:'Pending',method:'AI'},mini('breeding',br,[r=>dshort(r.date),r=>esc(r.method),r=>chip(r.sire),r=>esc(r.result||'Pending'),r=>r.result!=='Open'?'Due '+dshort(expCalv(r)):'']))
   :kids.length?sec(`Offspring (${kids.length})`,'animals',{sire:tag},`<p>${kids.map(k=>chip(k.tag)).join(' ')}</p>`):''}
  ${a.type==='Bull'?(()=>{const ex=S.exposures.filter(x=>x.bull===tag).sort((p,q)=>p.dateIn<q.dateIn?1:-1);const cv=S.calving.filter(c=>c.sire===tag);
@@ -661,7 +677,7 @@ function animalDetail(tag){const a=A.get(tag);if(!a)return;const t=today();
  ${sec('Weights','weights',{tag,date:t,kind:'Routine'},mini('weights',ws,[r=>dshort(r.date),r=>esc(r.kind),r=>nf(num(r.weight))+' lb',r=>r.bcs?'BCS '+esc(r.bcs):'',r=>{const g=adg(r);return g!=null?nf(g,2)+' lb/day':''}]))}
  ${isF(a)&&kids.length&&!isCalfClass(a)?(()=>{const sold=kids.filter(k=>k.status==='Sold'&&num(k.disposalPrice));const tot=sold.reduce((p,k)=>p+num(k.disposalPrice),0);
   return sec(`Offspring in records (${kids.length})`,'animals',{dam:tag},`${sold.length?`<p style="margin:0 0 8px"><b>Calf sales: ${money2(tot)}</b> <span class="muted">from ${sold.length} ${sold.length>1?'calves':'calf'} sold · avg ${money2(tot/sold.length)}</span></p>`:''}<p>${kids.map(k=>chip(k.tag)+(k.status==='Sold'&&num(k.disposalPrice)?` <small class="muted">sold ${dshort(k.disposalDate)} · ${money2(num(k.disposalPrice))}</small>`:'')).join(' &nbsp; ')}</p>`)})():''}
- </div><div class="df"><button class="btn p" data-edit="animals:${esc(a.id)}">Edit animal</button>${a.status==='Active'&&isCalfClass(a)?`<button class="btn" data-act="graft" data-id="${esc(a.id)}">Graft…</button>`:''}${a.status==='Active'?`<button class="btn" data-act="planOne" data-id="${esc(a.id)}">Keep / cull…</button><button class="btn" data-act="dispose" data-id="${esc(a.id)}">Mark sold / died</button>`:''}<button class="btn" data-act="close">Close</button></div>`)}
+ </div><div class="df dfa"><button class="btn p" data-edit="animals:${esc(a.id)}">Edit animal</button>${a.status==='Active'&&isCalfClass(a)?`<button class="btn" data-act="graft" data-id="${esc(a.id)}">Graft…</button>`:''}${a.status==='Active'?`<button class="btn" data-act="planOne" data-id="${esc(a.id)}">Keep / cull…</button><button class="btn" data-act="dispose" data-id="${esc(a.id)}">Mark sold / died</button>`:''}<button class="btn" data-act="close">Close</button></div>`)}
 
 function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
  return `<div class="head"><div><h2>Pastures & grazing</h2><p>Who is where, stocking per acre, and the grazing log. Click any log entry to change its date.</p></div><div class="bar" style="margin:0"><button class="btn" data-add="grazing">+ Log entry</button><button class="btn p" data-add="pastures">+ Add pasture</button></div></div>
@@ -789,8 +805,24 @@ function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae
 
 /* ---------- dialogs & forms ---------- */
 const dlg=$('#dlg');
-function openDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
-function closeDlg(){dlg.close()}
+/* what is filled in right now; compared with how the window looked when it opened, to tell whether anything would be lost */
+let DS='',DN=0;const dlgVals=()=>JSON.stringify([...dlg.querySelectorAll('input,select,textarea')].filter(i=>i.type!=='file'&&i.id!=='er-t'&&!i.closest('#plf')&&!i.id.startsWith('grp-')).map(i=>i.type==='checkbox'||i.type==='radio'?i.checked:i.value.replace(/,\s*$/,'')));
+const dlgDirty=()=>dlg.open&&dlgVals()!==DS;
+function openDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;DS=dlgVals();const n=++DN;queueMicrotask(()=>{if(n===DN)DS=dlgVals()});
+ /* give the window its own step in the history, so the phone's Back button closes it instead of leaving the page */
+ try{if(!history.state?.dlg)history.pushState({dlg:1},'');HD=true;HU=location.href}catch(e){}}
+function closeDlg(){if(ask.open)ask.close();dlg.close()}
+const ask=$('#ask');let askGo=null;
+/* run go now, or ask first when something typed would be lost */
+function leaveDlg(go){if(!dlgDirty()){go();return}askGo=go;if(!ask.open)ask.showModal()}
+$('#ask-yes').onclick=()=>ask.close();$('#ask-no').onclick=()=>{const go=askGo;ask.close();go?.()};
+dlg.addEventListener('cancel',e=>{if(e.target!==dlg||!dlgDirty())return;if(e.cancelable){e.preventDefault();leaveDlg(closeDlg)}else reShow=true});
+/* some browsers close the window on Escape or Back no matter what; it still holds what was typed, so put it back and ask */
+let reShow=false;dlg.addEventListener('close',()=>{if(!reShow)return;reShow=false;if(!dlg.open)dlg.showModal();leaveDlg(closeDlg)});
+/* HD: the current history step belongs to a window; HU: its address. A step left over from a window closed with its own button is skipped on the way back */
+let HD=!!history.state?.dlg,HU=location.href;
+addEventListener('popstate',()=>{const was=HD&&HU===location.href;HD=!!history.state?.dlg;HU=location.href;if(HD||!was)return;
+ if(ask.open){ask.close();history.forward()}else if(dlgDirty()){history.forward();leaveDlg(closeDlg)}else if(dlg.open)closeDlg();else history.back()});
 /* a row of buttons to tap, one choice at a time */
 function segBox(k,l,opts,v,none){const all=[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])];
  return `<div class="seg" role="radiogroup" aria-label="${esc(l)}"><b>${esc(l)}</b><div>${[['',none],...all.map(x=>[x,x])].map(([x,t])=>`<label><input type="radio" name="${k}" value="${esc(x)}" ${x===v?'checked':''}><i>${esc(t)}</i></label>`).join('')}</div></div>`}
@@ -808,7 +840,7 @@ function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,
   return `<label class="${t==='a'?'wide':''}" for="${id}"><span>${esc(l)}${req?'&nbsp;*':''}</span>${inp}</label>`}).join('')}</div>
   ${col==='calving'?`<p class="ok" id="sirenote" style="margin:12px 0 0"></p>${rec?'':'<p class="note">If the calf tag is new, the calf is added to the herd with the dam’s breed and pasture. Leave Sire blank to fill it from the dam’s AI or bull-exposure records.</p>'}`:''}${col==='health'?`<div style="margin-top:14px"><b style="font-size:14px">Add a group to this record</b><div class="bar" style="margin:6px 0 0">${[['cows','All cows & bred heifers'],['heifers','Replacement heifers'],['calves','All calves'],['bulls','All bulls'],['all','Whole active herd']].map(([g,l])=>`<button type="button" class="btn s" data-grp="${esc(g)}">${esc(l)}</button>`).join('')}<button type="button" class="btn s" data-grp="clear">Clear</button></div>${pastureNames().length?`<div class="bar" style="margin:6px 0 0"><select id="grp-m" aria-label="In or not in"><option value="p">Everything in</option><option value="x">Everything except</option></select><select id="grp-p" aria-label="Pasture">${pastureNames().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select><button type="button" class="btn s" data-grp="pas">Add</button></div>`:''}</div><p class="note">One record covers every animal listed; it shows on each animal’s page and in withdrawal alerts.</p>`:''}<p class="warn" id="ferr"></p></div>
  <div class="df"><button class="btn p" type="submit">Save</button><button type="button" class="btn" data-act="close">Cancel</button>${rec?`<button type="button" class="btn d" data-act="del" data-col="${col}" data-id="${esc(rec.id)}" style="margin-left:auto">Delete</button>`:''}</div></form>`);
- $('#frm').onsubmit=e=>{e.preventDefault();save(col,rec)};if(col==='calving')calvSire();setTimeout(()=>dlg.querySelector('input,select')?.focus(),30)}
+ $('#frm').onsubmit=e=>{e.preventDefault();save(col,rec)};if(col==='calving')calvSire();setTimeout(()=>(col==='weights'&&r.tag&&!rec?$('#f_weight'):dlg.querySelector('input,select'))?.focus(),30)}
 /* a calving's dam must be a female already in Herd (cow, bred or replacement heifer), not a calf, bull or typo */
 const damOk=t=>{const a=S.animals.find(x=>x.tag===t);return !!a&&isF(a)&&!isCalfClass(a)};
 const damMsg=t=>{const a=S.animals.find(x=>x.tag===t);return !a?`Dam tag ${t} isn’t in your herd. Pick her from the list, or add her in Herd first.`:`${t} is ${a.type?'a '+a.type.toLowerCase():'not marked as a cow'}, so can’t be the dam. Pick a cow or heifer from the list.`};
@@ -1069,14 +1101,14 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  if(d.done!==undefined){const r=S.tasks.find(x=>x.id===d.done);if(r){e.stopPropagation();await put('tasks',{...r,done:el.checked?'Yes':'No'})}return}
  if(d.pickall!==undefined){e.stopPropagation();selAllShown(el.checked);return}
  if(d.pick!==undefined){e.stopPropagation();el.checked?UI.sel.add(d.pick):UI.sel.delete(d.pick);selSync();return}
- if(d.tag){e.stopPropagation();animalDetail(d.tag);return}
+ if(d.tag){e.stopPropagation();if(dlg.contains(el))leaveDlg(()=>animalDetail(d.tag));else animalDetail(d.tag);return}
  if(d.sort){const[c,i]=d.sort.split(':');const st=UI.sort[c];UI.sort[c]={i:+i,d:st&&st.i===+i?-st.d:(c==='animals'?1:-1)};render();return}
  if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':'',...(d.add==='calving'?CALF_DEF:{})});return}
  if(d.addfor){openForm(d.addfor,null,{...(d.addfor==='calving'?CALF_DEF:{}),...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
  if(d.edit){const[c,id]=d.edit.split(':');const r=S[c].find(x=>x.id===id);if(!r)return;if(c==='animals'&&!el.matches('button')){animalDetail(r.tag);return}openForm(c,r);return}
  if(d.csv){dl(d.csv+'.csv',csv(d.csv),'text/csv');return}
  const a=d.act;
- if(a==='close')closeDlg();
+ if(a==='close')leaveDlg(closeDlg);
  else if(a==='moveSel')moveDlg(S.animals.filter(x=>UI.sel.has(x.id)));
  else if(a==='moveP'){const mv=S.animals.filter(x=>x.status==='Active'&&x.pasture===d.p);if(mv.length)moveDlg(mv);else toast('No active animals in '+d.p+'.')}
  else if(a==='turnout')turnoutDlg(d.bull||'');
@@ -1107,13 +1139,14 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='showPasture'){UI.herd={...HF_DEF(),pasture:[d.p]};location.hash='herd'}
  else if(a==='mpAll'){UI.herd[d.k]=[];if(d.k==='pasture')UI.herd.pasX=false;const box=el.closest('.mp');box.querySelectorAll('input').forEach(i=>i.checked=false);hfSync()}
  else if(a==='mpDone'){el.closest('.mp').open=false}
- else if(a==='trEdit')trDlg();
+ else if(a==='trEdit')leaveDlg(trDlg);
  else if(a==='trAdd'){$('#trrows').insertAdjacentHTML('beforeend',trRow());trEmpty();$('#trrows .trrow:last-child input')?.focus()}
  else if(a==='trDel'){el.closest('.trrow').remove();trEmpty()}
  else if(a==='trSeed'){const have=new Set([...document.querySelectorAll('.trrow [data-tk=product]')].map(i=>i.value.trim().toLowerCase()));trPast().filter(t=>!have.has(t.product.toLowerCase())).forEach(t=>$('#trrows').insertAdjacentHTML('beforeend',trRow(t)));el.remove();trEmpty()}
  else if(a==='trSave')trSaveDlg();
  else if(a==='trNone'){document.querySelectorAll('[data-trv]').forEach(i=>i.checked=false);trApply()}
  else if(a==='saveFarm'){const v=$('#farmName').value.trim()||'Cow-Calf Records';await put('settings',{...(S.settings.find(s=>s.id==='farm')||{}),id:'farm',name:v});toast('Saved.')}
+ else if(a==='alMore'){(UI.alx=UI.alx||{})[d.h]=1;el.previousElementSibling.classList.add('all');el.remove()}
  else if(a==='quick')quickDlg();
  else if(a==='gaReload'){await gaLoad();toast(GA.err||'Reloaded from your Google Sheet.')}
  else if(a==='connEdit')showConnect();
