@@ -205,7 +205,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)
  .dfa{padding:10px 14px;gap:6px}.dfa .btn{font-size:14px;padding:0 6px;flex:1 1 auto;justify-content:center;white-space:nowrap}.db:has(>.acts) .sec td{white-space:nowrap;padding:8px 8px 8px 0}.dfa .btn[data-act=close]{display:none}
 }
 /* printed chute list: kept off the screen; when body has .plisting, it is the only thing printed */
-#plist{display:none}
+#plist{display:none}#pl-n th,#pl-n td{white-space:nowrap;padding:8px 12px 8px 0}#pl-n h4{margin:16px 0 4px}
 @media print{
  @page{margin:12mm 11mm}
  body.plisting{background:#fff!important;color:#000}
@@ -219,7 +219,7 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)
  #plist thead{display:table-header-group}#plist tr{break-inside:avoid;page-break-inside:avoid}
  #plist tbody tr{height:9mm;background:none}
  #plist .t{font:700 14pt/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;white-space:nowrap}#plist .t small{display:block;font:400 8pt/1.2 Barlow,Arial,sans-serif}
- #plist .n{white-space:nowrap}#plist .big{font-size:13pt}
+ #plist .n{white-space:nowrap}#plist .big{font-size:13pt}#plist .r{text-align:right}#plist .past tbody tr{height:7mm}#plist .past .t{font-size:11pt}#plist .t b{font-weight:inherit}#plist h4{font-size:12pt;margin:5mm 0 2mm}#plist .past .note{font-size:9.5pt;margin-top:3mm;color:#000}
  #plist .tr tbody{break-inside:avoid;page-break-inside:avoid}#plist .tr tbody tr{height:auto}#plist .tr .tl{break-inside:auto;page-break-inside:auto}#plist .tr .tl td{font-size:9.5pt;padding-left:5mm}
 }
 @media(max-width:600px){main .filters>.btn[data-act=plist]{display:none}main .filters.open>.btn[data-act=plist]{display:inline-flex;grid-column:1/-1;justify-self:start;min-height:40px}}
@@ -690,7 +690,7 @@ function animalDetail(tag){const a=A.get(tag);if(!a)return;const t=today();
  </div><div class="df dfa"><button class="btn p" data-edit="animals:${esc(a.id)}">Edit animal</button>${a.status==='Active'&&isCalfClass(a)?`<button class="btn" data-act="graft" data-id="${esc(a.id)}">Graft…</button>`:''}${a.status==='Active'?`<button class="btn" data-act="planOne" data-id="${esc(a.id)}">Keep / cull…</button><button class="btn" data-act="dispose" data-id="${esc(a.id)}">Mark sold / died</button>`:''}<button class="btn" data-act="close">Close</button></div>`)}
 
 function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
- return `<div class="head"><div><h2>Pastures & grazing</h2><p>Who is where, stocking per acre, and the grazing log. Click any log entry to change its date.</p></div><div class="bar" style="margin:0"><button class="btn" data-add="grazing">+ Log entry</button><button class="btn p" data-add="pastures">+ Add pasture</button></div></div>
+ return `<div class="head"><div><h2>Pastures & grazing</h2><p>Who is where, stocking per acre, and the grazing log. Click any log entry to change its date.</p></div><div class="bar" style="margin:0"><button class="btn" data-act="pasDays">Pasture days…</button><button class="btn" data-add="grazing">+ Log entry</button><button class="btn p" data-add="pastures">+ Add pasture</button></div></div>
  ${S.pastures.length?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-bottom:22px">${[...S.pastures].sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>{const here=act.filter(a=>a.pasture===p.name);const lg=S.grazing.filter(g=>g.pasture===p.name).sort((a,b)=>a.date<b.date?1:-1)[0];const cap=num(p.capacity);
  return `<div class="card pcard"><div class="head" style="margin:0"><h3>${esc(p.name)}</h3><button class="btn s" data-edit="pastures:${esc(p.id)}">Edit</button></div><div class="facts"><div><span>Head now</span><b class="${cap&&here.length>cap?'warn':''}">${here.length}${cap?' / '+cap:''}</b></div><div><span>Acres</span>${nf(num(p.acres))}</div><div><span>Acres per head</span>${here.length&&num(p.acres)?nf(num(p.acres)/here.length,1):'—'}</div><div><span>Water</span>${esc(p.water||'—')}</div></div>
  ${S.exposures.filter(x=>!x.dateOut&&x.pasture===p.name).map(x=>`<p style="margin:8px 0 0">Bull ${chip(x.bull)} <span class="muted">in since ${dshort(x.dateIn)}</span></p>`).join('')}<p class="note">${esc(p.forage||'')}${lg?` · Last: ${esc(lg.action)} ${dshort(lg.date)}`:''}</p><div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="showPasture" data-p="${esc(p.name)}">Show animals</button>${here.length?`<button class="btn s" data-act="moveP" data-p="${esc(p.name)}">Move these ${here.length}</button>`:''}${S.exposures.some(x=>!x.dateOut&&x.pasture===p.name)?'':`<button class="btn s" data-act="turnoutP" data-p="${esc(p.name)}">Turn out bull here</button>`}</div></div>`}).join('')}</div>`:'<div class="empty card" style="margin-bottom:22px">No pastures yet. Add your pastures and traps, then assign animals to them from the Herd page.</div>'}
@@ -721,7 +721,7 @@ function reportsView(){const ss=seasons();const Y=UI.ryr||lastSeason();const s=s
   return {a,c,age,n:c.length,gr:rz.filter(x=>A.get(x.tag)?.raisedBy===a.tag).length,bw:avg(c.map(x=>num(x.bw))),ratio:r,iv:ai,last:c.length?c[c.length-1].date:null,lb,flags}});
  const sires={};S.calving.filter(c=>c.sire).forEach(c=>{const o=sires[c.sire]||(sires[c.sire]={n:0,bw:[],ease:[],adj:[],as:0});o.n++;o.bw.push(num(c.bw));o.ease.push(easeN(c.ease));if(easeN(c.ease)>1)o.as++;const x=c.calf&&adj205(c.calf);if(x?.adj&&!unfair.has(c.calf))o.adj.push(x.adj)});
  return `<div class="head"><div><h2>Herd performance — ${s.Y} calf crop</h2><p>Reproduction, weaning, cow productivity, sires and cull candidates.</p></div><select id="ryr" style="width:auto" aria-label="Calf crop year">${ss.map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select></div>
- <div class="card" style="margin-bottom:14px"><h3>Print</h3><div class="bar" style="margin:0"><button class="btn" data-act="calvBook">Calving book…</button><button class="btn" data-act="treatRec">Treatment record…</button><button class="btn" data-act="saleGo">Sale sheet…</button></div></div>
+ <div class="card" style="margin-bottom:14px"><h3>Print</h3><div class="bar" style="margin:0"><button class="btn" data-act="calvBook">Calving book…</button><button class="btn" data-act="treatRec">Treatment record…</button><button class="btn" data-act="saleGo">Sale sheet…</button><button class="btn" data-act="pasDays">Pasture days…</button></div></div>
  ${crCard()}
   <div class="grid g2"><div class="card"><h3>Reproduction</h3><table><tbody>
  ${row('Females exposed',nf(s.exposed),'from breeding records')}${row('Pregnancy rate',pct(s.preg,s.checked),`${s.preg} bred, ${s.open} open${s.pending?`, ${s.pending} unchecked`:''}`)}${row('Calving rate',pct(s.calved,s.exposed),`${s.calved} cows calved`)}${row('Calves born',nf(s.calves),`${s.lost} lost`)}${(()=>{const n=re=>s.calv.filter(c=>re.test(c.sex||'')).length,h=n(/^heifer/i),b=n(/^bull/i),st=n(/^steer/i);return s.calves?row('Heifer calves',pct(h,s.calves),`${h} heifers · ${b} bulls${st?` · ${st} steers`:''}${s.calves-h-b-st?` · ${s.calves-h-b-st} not recorded`:''}`)+row('Bull calves',pct(b+st,s.calves),st?'bulls and steers together':''):''})()}${row('Calf death loss',pct(s.lost,s.calves))}${row('Assisted births',pct(s.assisted,s.calves),`${s.assisted} calves`)}${row('Avg birth weight',s.bw?nf(s.bw)+' lb':'—')}
@@ -1142,7 +1142,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
  else if(a==='mode')modeTap();
- else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();
+ else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();else if(a==='pasDays')pastureDaysDlg();
  else if(a==='saleGo'){location.hash='herd';toast('Tick the animals you are selling, then press Sale sheet…')}
  else if(a==='selLot')lotMany(S.animals.filter(x=>UI.sel.has(x.id)));
  else if(a==='selPlan')planMany(S.animals.filter(x=>UI.sel.has(x.id)));
@@ -1275,7 +1275,7 @@ function prTable(L,cols,write=[],spare=0){const C=cols.map(([h,f,c])=>({h,c:c||'
  return `<table><thead><tr><th>Tag</th>${C.map(c=>`<th>${c.h}</th>`).join('')}${write.map(([h,w])=>`<th style="width:${w}">${h}</th>`).join('')}</tr></thead><tbody>${L.map((a,i)=>`<tr><td class="t">${esc(a.tag)}${a.name?`<small>${esc(a.name)}</small>`:''}</td>${C.map(c=>`<td class="${c.c}">${esc(c.v[i])}</td>`).join('')}${blank(write.length)}</tr>`).join('')}${`<tr><td class="t">&nbsp;</td>${blank(C.length+write.length)}</tr>`.repeat(spare)}</tbody></table>`}
 /* the window asking what to print: note(values) is the line kept up to date under the form, make(values) returns the page, or '' when there is nothing to print */
 function printDlg(head,body,title,note,make){openDlg(`<form id="plf"><div class="dh"><h3 style="margin:0">${head}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db"><div class="form">${body}
- <label class="wide"><span>Title</span><input name="title" autocomplete="off" placeholder="${esc(title)}"></label></div><p id="pl-n" role="status" style="margin:12px 0 0"></p><p class="note">To keep a copy instead of printing, choose Save as PDF as the printer.</p></div><div class="df"><button class="btn p">Print</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+ <label class="wide"><span>Title</span><input name="title" autocomplete="off" placeholder="${esc(title)}"></label></div><div id="pl-n" role="status" style="margin:12px 0 0"></div><p class="note">To keep a copy instead of printing, choose Save as PDF as the printer.</p></div><div class="df"><button class="btn p">Print</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
  const val=()=>Object.fromEntries(new FormData($('#plf'))),up=()=>{$('#pl-n').innerHTML=note(val())};$('#plf').addEventListener('input',up);$('#plf').addEventListener('change',up);up();
  $('#plf').onsubmit=e=>{e.preventDefault();const v=val(),t=v.title.trim()||title,h=make(v);if(h)printDoc(`<h1>${esc(t)}</h1>${h}`,t)}}
 
@@ -1323,6 +1323,58 @@ function saleSheetDlg(an){const t=today(),wt=a=>{const w=lastW(a.tag);return w&&
    return `<p>${esc(farmName())}</p><div class="fill"><span>Sale date: ${dshort(d)}</span><span>Buyer: ${esc(v.buyer.trim())}</span></div>
    <p class="big"><b>${L.length} head</b>${w.length?` · average <b>${nf(tot/w.length)} lb</b>${w.length<L.length?` (${w.length} of ${L.length} weighed)`:` · total <b>${nf(tot)} lb</b>`}${oneDay?' · weighed '+dshort(W[0].date):''}`:''}</p>${every.length?`<p><b>All head had:</b> ${esc(every.join(', '))}</p>`:''}${hd?`<p><b>In meat withdrawal:</b> ${esc(hd)}</p>`:''}`+
     prTable(L,[['EID',a=>a.eid],['Class',a=>a.type,'n'],['Breed',a=>a.breed],['Born',a=>prD(a.dob),'n'],['Age',a=>a.dob?ageTxt(a.dob):'','n'],['Weight',a=>wt(a)?nf(num(wt(a).weight))+' lb':'','n'],['Weighed',a=>oneDay?'':prD(wt(a)?.date),'n'],['Sire',a=>a.sire],['Bred or open',preg],[every.length?'Other shots':'Shots given',a=>shots.get(a.tag).filter(s=>!every.includes(s)).join(', ')]])})}
+
+/* ---------- pasture days ----------
+   Every stay of every animal, from the moves in the grazing log and the pasture on its record: {p pasture, from, to ('' = still there), g the day its group went in}.
+   from is '' when the log has her leaving but never going in. A calf is with its dam until its own first recorded move */
+function pastureStays(){const t=today(),ev=new Map(),memo=new Map(),D=s=>pd(s)?s.slice(0,10):'';
+ S.grazing.forEach(g=>{const d=D(g.date);if(!d||!g.pasture||!['Moved in','Moved out'].includes(g.action))return;let T=healthTags({tag:g.tags});const b=/^Bull (.+?) (turned out with|pulled)/.exec(g.group||'');if(!T.length&&b)T=[b[1]];
+  T.forEach(x=>{if(!ev.has(x))ev.set(x,[]);ev.get(x).push({d,p:g.pasture,in:g.action==='Moved in'})})});
+ const of=tag=>{if(memo.has(tag))return memo.get(tag);memo.set(tag,[]);const a=A.get(tag),out=[];let cur=null;
+  const E=(ev.get(tag)||[]).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:x.in-y.in);
+  E.forEach(e=>{if(e.in){if(cur?.p===e.p)return;if(cur)out.push({...cur,to:e.d});cur={p:e.p,from:e.d}}
+   else if(cur){if(cur.p===e.p){out.push({...cur,to:e.d});cur=null}}
+   else if(!E.some(x=>x.in&&x.p===e.p&&x.d===e.d))out.push({p:e.p,from:'',to:e.d})});
+  /* then what the animal's own record says, when it is newer than the log */
+  const P=a?.pasture||'',since=D(a?.pastureDate),L=out[out.length-1],last=L?.to||'',later=since>last?since:last;
+  if(!a)cur=null;
+  else if(cur&&P&&cur.p!==P&&since>cur.from){out.push({...cur,to:since});cur={p:P,from:since}}
+  else if(cur&&cur.p===P&&since&&a.type!=='Bull')cur.from=later;
+  else if(!cur&&P&&!(L?.p===P&&last>since))cur={p:P,from:later};
+  if(cur&&a.status!=='Active'){const e=D(a.disposalDate);cur=e?{...cur,to:e}:null}
+  if(cur)out.push({to:'',...cur});
+  const dob=D(a?.dob),f=out[0];
+  if(dob&&a.dam&&f){const end=f.from||f.to||t,lim=end<addDays(dob,300)?end:addDays(dob,300);
+   const dam=of(a.dam).filter(s=>s.from&&s.from<=lim&&(s.to||t)>=dob).map(s=>({p:s.p,from:s.from>dob?s.from:dob,to:(s.to||t)<lim?s.to||t:lim,g:s.g||s.from}));
+   if(f.from&&f.from<=dob){const m=dam.find(s=>s.p===f.p);if(m)f.g=m.g}
+   else if(f.from)out.unshift(...dam);
+   else if(lim===end){const i=dam.map(s=>s.p).lastIndexOf(f.p);if(i>=0){f.from=dam[i].from;f.g=dam[i].g;out.unshift(...dam.slice(0,i))}}}
+  memo.set(tag,out);return out};
+ const all=[];new Set([...ev.keys(),...S.animals.map(a=>a.tag)]).forEach(tag=>{const a=A.get(tag);of(tag).forEach(s=>all.push({...s,tag,a,g:s.g||s.from,calf:a?.dob&&s.from?diff(a.dob,s.from)<300:isCalfClass(a)}))});return all}
+/* days covered by a set of stays, counting a day once however many head were there */
+function unionDays(L){let n=0,end='';[...L].sort((x,y)=>x.s<y.s?-1:1).forEach(x=>{const s=x.s>end?x.s:end;if(x.e>s){n+=diff(s,x.e);end=x.e}});return n}
+function pastureDaysDlg(){const t=today(),all=pastureStays(),known=all.filter(s=>s.from),first=known.map(s=>s.from).sort()[0];
+ if(!first){toast('No pasture moves recorded yet. Tick animals on the Herd page and press Move to pasture.');return}
+ const hd=(c,b,k)=>[c?`${c} ${c===1?'cow':'cows'}`:'',b?`${b} ${b===1?'bull':'bulls'}`:'',k?`${k} ${k===1?'calf':'calves'}`:''].filter(Boolean).join(', ');
+ const get=v=>{const s0=v.from&&v.from>first?v.from:first,e0=v.to&&v.to<t?addDays(v.to,1):t,span=Math.max(0,diff(s0,e0));
+  const L=known.map(s=>({...s,s:s.from>s0?s.from:s0,e:(s.to||t)<e0?s.to||t:e0})).filter(x=>x.e>x.s);
+  return {s0,e0,span,L,lost:all.filter(s=>!s.from&&(!s.to||s.to>s0)&&(s.to||t)<=t)}};
+ const names=L=>[...new Set([...pastureNames(),...L.map(x=>x.p)])].sort((a,b)=>a.localeCompare(b));
+ const byPasture=({L,span,lost})=>`<table><thead><tr><th>Pasture</th><th class="r">Days used</th><th class="r">Days empty</th><th class="r">Cow days</th><th class="r">Cow days per acre</th></tr></thead><tbody>${names(L).map(p=>{const X=L.filter(x=>x.p===p),u=unionDays(X),cd=sum(X.filter(x=>!x.calf).map(x=>diff(x.s,x.e))),ac=num(S.pastures.find(q=>q.name===p)?.acres);return `<tr><td><b>${esc(p)}</b></td><td class="r"><b>${nf(u)}</b></td><td class="r">${u<span&&lost.some(x=>x.p===p)?'—':nf(span-u)}</td><td class="r">${nf(cd)}</td><td class="r">${ac?nf(cd/ac,1):'—'}</td></tr>`}).join('')}</tbody></table>`;
+ /* one line for each time cattle went into a pasture. They can leave on different days: Out is the day most of them left */
+ const groups=({L})=>{const m=new Map();L.forEach(x=>{const k=x.p+'|'+x.g;if(!m.has(k))m.set(k,[]);m.get(k).push(x)});
+  const rows=[...m.values()].map(X=>{const o={};X.forEach(x=>o[x.to]=(o[x.to]||0)+1);const outs=Object.entries(o).sort((a,b)=>b[1]-a[1]||((a[0]||'9')<(b[0]||'9')?1:-1)),main=outs[0][0],Y=X.filter(x=>x.to===main);
+   return {p:X[0].p,g:X[0].g,out:main,days:unionDays(Y),c:X.filter(x=>!x.calf&&x.a?.type!=='Bull').length,b:X.filter(x=>!x.calf&&x.a?.type==='Bull').length,k:X.filter(x=>x.calf).length,oth:outs.slice(1).sort((a,b)=>(a[0]||'9')<(b[0]||'9')?-1:1)}}).sort((a,b)=>a.p.localeCompare(b.p)||(a.g<b.g?-1:1));
+  return `<table><thead><tr><th>Pasture</th><th>In</th><th>Out</th><th class="r">Days</th><th>Head</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.p)}</td><td class="n">${prD(r.g)}</td><td>${r.out?prD(r.out):'Still there'}${r.oth.length?`<br><small>${r.oth.slice(0,3).map(([d,n])=>d?`${n} left ${prD(d)}`:`${n} still there`).join('; ')}${r.oth.length>3?'; others on other days':''}</small>`:''}</td><td class="r"><b>${nf(r.days)}</b></td><td>${hd(r.c,r.b,r.k)}</td></tr>`).join('')}</tbody></table>`};
+ const byAnimal=({L})=>{const N=names(L).filter(p=>L.some(x=>x.p===p)),m=new Map();L.forEach(x=>{if(!m.has(x.tag))m.set(x.tag,{tag:x.tag,a:x.a,d:{}});const o=m.get(x.tag).d;o[x.p]=(o[x.p]||0)+diff(x.s,x.e)});
+  const R=[...m.values()].sort(tagCmp);return `<table><thead><tr><th>Tag</th><th>Class</th>${N.map(p=>`<th class="r">${esc(p)}</th>`).join('')}<th class="r">Total</th></tr></thead><tbody>${R.map(r=>`<tr><td class="t"><b>${esc(r.tag)}</b></td><td>${esc(r.a?.type||'')}</td>${N.map(p=>`<td class="r">${r.d[p]?nf(r.d[p]):''}</td>`).join('')}<td class="r"><b>${nf(sum(Object.values(r.d)))}</b></td></tr>`).join('')}</tbody></table>`};
+ const body=(v,w)=>{const G=get(v),miss=[...new Set(G.lost.map(x=>x.p))].map(p=>`${G.lost.filter(x=>x.p===p).length} in ${p}`).join(', ');if(!G.L.length)return '';
+  const b=h=>w?`<div class="scroll">${h}</div>`:h;
+  return `<p>${w?'':esc(farmName())+' · '}${dshort(G.s0)} to ${dshort(G.e0===t?t:addDays(G.e0,-1))} · ${nf(G.span)} days${w?'':' · printed '+dshort(t)}${v.from&&v.from<first?'<br>Your pasture records start '+dshort(first)+'.':''}</p>`+
+   (v.by?b(byAnimal(G)):b(byPasture(G))+`<h4>Each time cattle went in</h4>`+b(groups(G)))+
+   `<p class="note">Only days between the dates above are counted. ${v.by?'':'Days used means any cattle were there. A cow day is one cow or bull there for one day; calves are left out. '}Calves count as being with their mother from birth until their own first move.${miss?` <b>Not counted, because no move-in date is recorded:</b> ${esc(miss)}.`:''}</p>`};
+ printDlg('Days in each pasture',`<label><span>From</span><input type="date" name="from" value="${t.slice(0,4)}-01-01"></label><label><span>To</span><input type="date" name="to" value="${t}"></label>${segBox('by','Show',['Each animal'],'','Each pasture')}`,'Days in each pasture',
+  v=>body(v,1)||'<span class="warn">No cattle were in a pasture between those dates.</span>',v=>{const h=body(v);return h&&`<div class="past">${h}</div>`})}
 
 /* graft a calf onto another cow, or mark it a bottle calf; its dam stays its dam, only the weaning credit moves */
 function graftDlg(a){const cur=isBottle(a.raisedBy)?'Bottle':a.raisedBy?'Another cow':'';
