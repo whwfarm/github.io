@@ -72,7 +72,7 @@ main .btn.fclr[hidden]{display:none}
 .seg i{display:flex;align-items:center;font-style:normal;font-size:15px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .seg input:checked+i{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);font-weight:700}
 .seg input:focus-visible+i{outline:2px solid var(--red);outline-offset:2px}
-.form label[hidden]{display:none}
+.form label[hidden]{display:none}details.more{border-top:1px solid var(--line);padding-top:10px}details.more>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}details.more>summary small{font-weight:400;color:var(--mute)}details.more>.form{margin-top:8px}
 .trpk{margin:0 0 14px}.trlab{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 .trp>summary{max-width:none}.trp .mpl{position:static;box-shadow:none;margin-top:4px;max-height:none;min-width:0}
 .trp label small{display:block;font-size:13px;color:var(--mute)}
@@ -836,20 +836,29 @@ let HD=!!history.state?.dlg,HU=location.href;
 addEventListener('popstate',()=>{const was=HD&&HU===location.href;HD=!!history.state?.dlg;HU=location.href;if(HD||!was)return;
  if(ask.open){ask.close();history.forward()}else if(dlgDirty()){history.forward();leaveDlg(closeDlg)}else if(dlg.open)closeDlg();else history.back()});
 /* a row of buttons to tap, one choice at a time */
-function segBox(k,l,opts,v,none){const all=[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])];
- return `<div class="seg" role="radiogroup" aria-label="${esc(l)}"><b>${esc(l)}</b><div>${[['',none],...all.map(x=>[x,x])].map(([x,t])=>`<label><input type="radio" name="${k}" value="${esc(x)}" ${x===v?'checked':''}><i>${esc(t)}</i></label>`).join('')}</div></div>`}
+function segBox(k,l,opts,v,none){const P=opts.map(x=>Array.isArray(x)?x:[x,x]),all=v&&!P.some(x=>x[0]===v)?[...P,[v,v]]:P;
+ return `<div class="seg" role="radiogroup" aria-label="${esc(l)}"><b>${esc(l)}</b><div>${[...(none===null?[]:[['',none]]),...all].map(([x,t])=>`<label><input type="radio" name="${k}" value="${esc(x)}" ${x===v?'checked':''}><i>${esc(t)}</i></label>`).join('')}</div></div>`}
 /* scores entered with a calving also become the cow's current scores, unless she has a later calving */
 function damScores(rec,old){if(S.calving.some(c=>c.dam===rec.dam&&c.id!==rec.id&&c.date>rec.date))return null;const up={};
  SCORES.forEach(k=>{if(rec[k]&&(rec[k]!==old?.[k]||rec.dam!==old?.dam))up[k]=rec[k]});return Object.keys(up).length?up:null}
-function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,sex:calfKind(rec)}:rec):{...def};const sc=SCH[col];
- openDlg(`<form id="frm" novalidate data-col="${col}"><div class="dh"><h3 style="margin:0">${rec?'Edit':'New'} ${sc.one}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div>
- <div class="db">${col==='health'&&!rec?trPick():''}<div class="form">${sc.f.map(([k,l,t,o,req])=>{const v=r[k]??'';const id='f_'+k;let inp;
+/* one box on a record form */
+const CALF_MORE=['twin','vigor','sire','udder','feet','temper','notes'];
+function fieldHtml([k,l,t,o,req],r,col){const v=r[k]??'';const id='f_'+k;let inp;
   if(col==='calving'&&k==='twin')return segBox(k,l,o,isTwin(r)?'Twin':'','Single');if(col==='calving'&&SCORES.includes(k))return segBox(k,l,o,v,'Skip');
   if(t==='s'){const opts=typeof o==='function'?o():o;inp=`<select id="${id}" name="${k}"><option value="">—</option>${[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
   else if(t==='a')inp=`<textarea id="${id}" name="${k}" rows="3">${esc(v)}</textarea>`;
   else if(t==='g'){const multi=(col==='health'&&k==='tag')||(col==='grazing'&&k==='tags');inp=`<div class="combo"><input id="${id}" name="${k}" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-combo="${k}" data-col="${col}" data-multi="${multi?1:0}" placeholder="${multi?'Pick animals or a group below':'Type or pick a tag'}" value="${esc(v)}"><button type="button" class="cbtn" data-cbtn="${id}" aria-label="Show list" tabindex="-1">▾</button><div class="cl" role="listbox" hidden></div></div>`}
   else inp=`<input id="${id}" name="${k}" type="${t==='d'?'date':t==='n'?'number':'text'}" ${t==='n'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`;
-  return `<label class="${t==='a'?'wide':''}" for="${id}"><span>${esc(l)}${req?'&nbsp;*':''}</span>${inp}</label>`}).join('')}</div>
+  return `<label class="${t==='a'?'wide':''}" for="${id}"><span>${esc(l)}${req?'&nbsp;*':''}</span>${inp}</label>`}
+function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,sex:calfKind(rec)}:rec):{...def};const sc=SCH[col];
+ openDlg(`<form id="frm" novalidate data-col="${col}"><div class="dh"><h3 style="margin:0">${rec?'Edit':'New'} ${sc.one}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div>
+ <div class="db">${col==='health'&&!rec?trPick():''}<div class="form">${sc.f.map(([k,l,t,o,req])=>{const v=r[k]??'';const id='f_'+k;let inp;
+  if(col==='calving'&&CALF_MORE.includes(k)){if(k!=='notes')return '';const open=rec&&(isTwin(r)||r.notes||SCORES.some(s=>r[s])||(r.vigor&&r.vigor!=='Good'));return `<details class="more wide"${open?' open':''}><summary>More details <small>twin, sire, calf vigor, the cow’s udder, feet and temper, notes</small></summary><div class="form">`+sc.f.filter(f=>CALF_MORE.includes(f[0])).map(f=>fieldHtml(f,r,col)).join('')+'</div></details>'}
+  if(col==='calving'&&k==='sex')return segBox(k,l+' *',o,calfKind(r),null);
+  if(col==='calving'&&k==='ease')return segBox(k,'Calving ease *',EASE.map(e=>[e,e.replace(/^(\d)\s*\W\s*/,'$1 ')]),v,null);
+  if(col==='calving'&&k==='outcome')return segBox(k,l+' *',o,v,null);
+  return fieldHtml([k,l,t,o,req],r,col)
+}).join('')}</div>
   ${col==='calving'?`<p class="ok" id="sirenote" style="margin:12px 0 0"></p>${rec?'':'<p class="note">If the calf tag is new, the calf is added to the herd with the dam’s breed and pasture. Leave Sire blank to fill it from the dam’s AI or bull-exposure records.</p>'}`:''}${col==='health'?`<div style="margin-top:14px"><b style="font-size:14px">Add a group to this record</b><div class="bar" style="margin:6px 0 0">${[['cows','All cows & bred heifers'],['heifers','Replacement heifers'],['calves','All calves'],['bulls','All bulls'],['all','Whole active herd']].map(([g,l])=>`<button type="button" class="btn s" data-grp="${esc(g)}">${esc(l)}</button>`).join('')}<button type="button" class="btn s" data-grp="clear">Clear</button></div>${pastureNames().length?`<div class="bar" style="margin:6px 0 0"><select id="grp-m" aria-label="In or not in"><option value="p">Everything in</option><option value="x">Everything except</option></select><select id="grp-p" aria-label="Pasture">${pastureNames().map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select><button type="button" class="btn s" data-grp="pas">Add</button></div>`:''}</div><p class="note">One record covers every animal listed; it shows on each animal’s page and in withdrawal alerts.</p>`:''}<p class="warn" id="ferr"></p></div>
  <div class="df"><button class="btn p" type="submit">Save</button><button type="button" class="btn" data-act="close">Cancel</button>${rec?`<button type="button" class="btn d" data-act="del" data-col="${col}" data-id="${esc(rec.id)}" style="margin-left:auto">Delete</button>`:''}</div></form>`);
  $('#frm').onsubmit=e=>{e.preventDefault();save(col,rec)};if(col==='calving')calvSire();setTimeout(()=>(col==='weights'&&r.tag&&!rec?$('#f_weight'):dlg.querySelector('input,select'))?.focus(),30)}
@@ -863,7 +872,7 @@ async function save(col,old){const fd2=new FormData($('#frm'));const vals={};con
  const trp=col==='health'&&!old?trPicked():[];if(trp.length>1){const i=err.indexOf('Type');if(i>=0)err.splice(i,1)}
  if(err.length){$('#ferr').textContent='Please fill in: '+err.join(', ');return}
  if(col==='calving'&&vals.dam!==old?.dam&&!damOk(vals.dam)){$('#ferr').textContent=damMsg(vals.dam);return}
- if(col==='calving'&&!old&&!vals.twin){const s=sibs({...vals,id:''})[0];if(s){$('#ferr').textContent=`${vals.dam} already has a calf${s.calf?` (${s.calf})`:''} born ${dshort(s.date)}. If this is its twin, tap Twin above and save again. If not, check the dam and date.`;return}}
+ if(col==='calving'&&!old&&!vals.twin){const s=sibs({...vals,id:''})[0];if(s){$('#frm details.more').open=true;$('#ferr').textContent=`${vals.dam} already has a calf${s.calf?` (${s.calf})`:''} born ${dshort(s.date)}. If this is its twin, tap Twin under More details and save again. If not, check the dam and date.`;return}}
  if(col==='animals'){if(isBottle(vals.raisedBy))vals.raisedBy='Bottle';else if(vals.raisedBy===vals.dam)vals.raisedBy='';
   if(vals.raisedBy&&vals.raisedBy!=='Bottle'&&vals.raisedBy!==old?.raisedBy&&(vals.raisedBy===vals.tag||!damOk(vals.raisedBy))){$('#ferr').textContent=`Raised by: ${vals.raisedBy} isn’t a cow or heifer in your herd. Pick her from the list, or type Bottle.`;return}}
  if(col==='animals'&&S.animals.some(a=>a.tag===vals.tag&&a.id!==old?.id)){$('#ferr').textContent=`Tag ${vals.tag} is already used by another animal.`;return}
