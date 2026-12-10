@@ -413,7 +413,11 @@ function latestBreed(tag){return S.breeding.filter(b=>b.cow===tag).sort((a,b)=>a
 
 /* ---------- UI state ---------- */
 const VIEWS=[['dashboard','Dashboard'],['herd','Herd'],['breeding','Breeding'],['calving','Calving'],['health','Health'],['weights','Weights'],['pastures','Pastures'],['feed','Feed'],['finance','Finances'],['tasks','Tasks'],['reports','Reports'],['data','Data']];
-const UI={q:{},yr:{},sort:{},herd:{status:['Active'],type:[],pasture:[],pasX:false,lot:[]},sel:new Set(),season:null,ryr:null};
+/* herd filters: the last ones used are remembered on this device */
+const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[]}),HF_LS='cowcalf-herd-filters-v1';
+const hfLoad=()=>{const h=HF_DEF(),s=lsGet(HF_LS);if(s&&typeof s==='object'){['status','type','pasture','lot'].forEach(k=>{if(Array.isArray(s[k]))h[k]=s[k].filter(v=>typeof v==='string')});h.pasX=s.pasX===true}return h};
+const hfKeep=()=>lsSet(HF_LS,UI.herd);
+const UI={q:{},yr:{},sort:{},herd:hfLoad(),sel:new Set(),season:null,ryr:null};
 const view=()=>{const h=location.hash.slice(1);return h==='more'||VIEWS.some(v=>v[0]===h)?h:'dashboard'};
 const PRIMARY=['dashboard','herd','calving','health'];
 const NAVICON={dashboard:'⌂',herd:'🐄',calving:'🍼',health:'💉',more:'☰'};
@@ -508,7 +512,7 @@ function trApply(){const p=trPicked(),multi=p.length>1;const s=$('#trsum');if(s)
  const n=$('#trnote');if(n){n.hidden=!multi;n.textContent=multi?`Saves ${p.length} health records, one for each product. The animals, date, reason, given by and notes go on all of them.`:''}}
 /* starting values on a new calving form; change them here */
 const CALF_DEF={bw:85,vigor:'Good'};
-const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[]});
+
 const HF={status:{l:'Status',all:'All statuses',groups:()=>[['Status',['Active','Sold','Died','Culled','Reference (not in herd)'].map(v=>[v,v])],['Cows & heifers (active)',[['@calved',`Calved in ${new Date().getFullYear()}`],['@tocalve','To calve (bred, not calved yet)']]]]},
  type:{l:'Class',all:'All classes',groups:()=>[['',TYPES.map(v=>[v,v])]]},
  pasture:{l:'Pasture',all:'All pastures',groups:()=>[['',[...pastureNames().map(v=>[v,v]),['-','No pasture']]]]},
@@ -520,7 +524,7 @@ function mpBox(k){const h=UI.herd;return `<details class="mp" data-mp="${k}"><su
  <div class="mpa"><button type="button" class="btn s" data-act="mpAll" data-k="${k}">${esc(HF[k].all)}</button><button type="button" class="btn s" data-act="mpDone">Done</button></div></div></details>`}
 const hfCount=()=>{const h=UI.herd;return (h.status.join()!=='Active'?1:0)+(h.type.length?1:0)+(h.pasture.length?1:0)+(h.lot.length?1:0)};
 const hfDirty=()=>hfCount()>0;
-function hfSync(){document.querySelectorAll('.mp').forEach(d=>{const s=d.querySelector('summary>span');if(s)s.textContent=mpText(d.dataset.mp)});const n=$('#hf-n');if(n)n.textContent=hfCount()?' · '+hfCount():'';UI.sel.clear();selSync();fillHerd()}
+function hfSync(){hfKeep();document.querySelectorAll('.mp').forEach(d=>{const s=d.querySelector('summary>span');if(s)s.textContent=mpText(d.dataset.mp)});const n=$('#hf-n');if(n)n.textContent=hfCount()?' · '+hfCount():'';UI.sel.clear();selSync();fillHerd()}
 const lotOf=a=>String(a.lot||'').trim();
 const lotNames=()=>[...new Set(S.animals.map(a=>String(a.lot||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 const lotOk=(a,l)=>!l||(l==='-'?!String(a.lot||'').trim():String(a.lot||'').trim()===l);
@@ -1016,7 +1020,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
  else if(a==='selClear'){UI.sel.clear();render()}
  else if(a==='selAll')selAllShown(true);
- else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd=HF_DEF();UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
+ else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd=HF_DEF();hfKeep();UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
  else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span[aria-hidden]').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
