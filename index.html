@@ -516,13 +516,16 @@ function table(col,rows,opts={}){const cols=COLS[col];const st=UI.sort[col]||{i:
 const match=(r,q)=>!q||JSON.stringify(r).toLowerCase().includes(q.toLowerCase());
 const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])).filter(Boolean))].sort((a,b)=>b-a)};
 
+/* year filter: the calving page starts on the current year, the other lists on all years */
+const yrDef=c=>c==='calving'?String(new Date().getFullYear()):'';const yrOf=c=>UI.yr[c]??yrDef(c);
+
 /* ---------- views ---------- */
-function listView(col,intro,extra=''){const ys=years(col);const y=UI.yr[col]??'';
+function listView(col,intro,extra=''){const ys=years(col),y=yrOf(col),dy=yrDef(col);if(dy&&ys.length&&!ys.includes(+dy)){ys.push(+dy);ys.sort((a,b)=>b-a)}
  return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2>${intro?`<p>${intro}</p>`:''}</div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
  <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
- ${ys.length?`<select id="y-${col}" aria-label="Year"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div>${col==='calving'?'<p class="csum" id="csum"></p>':''}<div id="tb"></div>`}
+ ${ys.length?`<select id="y-${col}" aria-label="Year" data-def="${dy}"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div>${col==='calving'?'<p class="csum" id="csum"></p>':''}<div id="tb"></div>`}
 /* calving page: totals for the calvings shown (year filter + search) */
-function calvSum(rows){const el=$('#csum');if(!el)return;if(!rows.length){el.innerHTML='';return}const y=UI.yr.calving,n=rows.length,
+function calvSum(rows){const el=$('#csum');if(!el)return;if(!rows.length){el.innerHTML='';return}const y=yrOf('calving'),n=rows.length,
  hf=rows.filter(r=>calfKind(r)==='Heifer calf').length,bl=rows.filter(r=>['Bull calf','Steer'].includes(calfKind(r))).length,lost=rows.filter(r=>r.outcome&&r.outcome!=='Alive').length,
  bw=rows.map(r=>+r.bw).filter(v=>v>0),avg=bw.length?Math.round(bw.reduce((a,b)=>a+b,0)/bw.length):0;
  const tw=rows.filter(isTwin).length;el.innerHTML=`<b>${n} ${n===1?'calf':'calves'}</b> ${y?'born in '+esc(y):'all years'} · ${hf} heifer${hf===1?'':'s'} · ${bl} bull${bl===1?'':'s'}/steer${bl===1?'':'s'}${tw?` · ${tw} twin${tw===1?'':'s'}`:''}${lost?` · <span class="bad">${lost} lost</span>`:''}${avg?` · avg birth wt ${avg} lb`:''}`}
@@ -533,8 +536,8 @@ function fclrSync(){document.querySelectorAll('.fbar').forEach(b=>{const btn=b.q
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList?.contains('mp')&&d.open)document.querySelectorAll('details.mp[open]').forEach(o=>{if(o!==d)o.open=false})},true);
 document.addEventListener('click',e=>{if(!e.target.closest('details.mp'))document.querySelectorAll('details.mp[open]').forEach(o=>o.open=false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('details.mp[open]').forEach(o=>{o.open=false;o.querySelector('summary')?.focus()})});
-function fillList(col){fclrSync();const k=DATEKEY[col],y=UI.yr[col],q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
- $('#tb').innerHTML=table(col,rows,{empty:S[col].length?'Nothing matches that search.':`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records';if(col==='calving')calvSum(rows)}
+function fillList(col){fclrSync();const k=DATEKEY[col],y=yrOf(col),q=UI.q[col];const rows=S[col].filter(r=>(!y||yr(r[k])==y)&&match(r,q));
+ $('#tb').innerHTML=table(col,rows,{empty:S[col].length?(col==='calving'&&y?(q?`Nothing matches that search in ${esc(y)}.`:`No calves recorded in ${esc(y)} yet.`)+' Pick “All years” to see the rest.':'Nothing matches that search.'):`No ${SCH[col].t.toLowerCase()} records yet. Use “+ Add ${SCH[col].one}”.`});const n=$('#n-'+col);if(n)n.textContent=rows.length+' records';if(col==='calving')calvSum(rows)}
 
 function herdView(){const h=UI.herd;const act=S.animals.filter(a=>a.status==='Active');const cnt=t=>act.filter(a=>a.type===t).length;
  return `<div class="head hh"><div><h2>Herd<span class="hw"> inventory</span></h2><p>${act.length} active head · ${cnt('Cow')} cows · ${cnt('Bred heifer')+cnt('Replacement heifer')} heifers · ${cnt('Bull')} bulls · ${cnt('Heifer calf')+cnt('Bull calf')+cnt('Steer')} calves</p></div><div class="bar" style="margin:0"><button class="btn" data-imp="animals">Import from spreadsheet</button><button class="btn p" data-add="animals">+ Add animal</button></div></div>
@@ -1125,7 +1128,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='dispose'){const r=S.animals.find(x=>x.id===d.id);openForm('animals',{...r,status:'Sold',disposalDate:today()})}
  else if(a==='selClear'){UI.sel.clear();render()}
  else if(a==='selAll')selAllShown(true);
- else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd=HF_DEF();hfKeep();UI.sel.clear()}else if(c==='finance')delete UI.yr.finance;else UI.yr[c]='';UI.q[c]='';render();toast('Filters cleared.')}
+ else if(a==='fclear'){const c=d.c;if(c==='animals'){UI.herd=HF_DEF();hfKeep();UI.sel.clear()}else delete UI.yr[c];UI.q[c]='';render();toast('Filters cleared.')}
  else if(a==='ftog'){UI.fopen=!UI.fopen;const b=el.closest('.filters');b.classList.toggle('open',UI.fopen);el.setAttribute('aria-expanded',UI.fopen);el.querySelector('span[aria-hidden]').textContent=UI.fopen?'▴':'▾'}
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
