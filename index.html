@@ -293,6 +293,7 @@ const SCH={
  grazing:{t:'Grazing log',one:'grazing entry',f:[['date','Date','d',0,1],['pasture','Pasture','s',pastureNames,1],['action','Action','s',['Moved in','Moved out','Rested','Fertilized','Sprayed','Burned','Fence repair','Water repair'],1],['head','Head','n'],['tags','Animals','g'],['group','Group','t'],['notes','Notes','a']]},
  feed:{t:'Feed',one:'feed entry',f:[['date','Date','d',0,1],['item','Item','t',0,1],['kind','Kind','s',['Hay','Silage','Grain','Protein supplement','Mineral','Salt','Lick tub','Other'],1],['dir','Purchased or fed','s',['Purchased','Fed / used'],1],['qty','Quantity','n',0,1],['unit','Unit (bales, tons, lb, bags)','t'],['cost','Total cost $','n'],['supplier','Supplier','t'],['notes','Notes','a']]},
  finance:{t:'Finances',one:'transaction',f:[['date','Date','d',0,1],['type','Type','s',['Expense','Income'],1],['category','Category','s',()=>[...new Set([...CATS.Expense,...CATS.Income])],1],['amount','Amount $','n',0,1],['tag','Animal tag (optional)','g'],['desc','Description','t'],['notes','Notes','a']]},
+ water:{t:'Water',one:'water reading',f:[['date','Date','d',0,1],['time','Time','h'],['site','Well or trough','t',0,1],['meter','Meter reading (gallons)','n'],['psi','Line pressure (psi)','n'],['level','Trough level (% full)','n'],['serves','Pastures it waters (e.g. South, Home)','t'],['notes','Notes','a']]},
  tasks:{t:'Tasks',one:'task',f:[['due','Due date','d',0,1],['title','Task','t',0,1],['tag','Animal tag (optional)','g'],['done','Done','s',['No','Yes'],1],['notes','Notes','a']]}
 };
 const NAMES=[...Object.keys(SCH),'exposures','settings'];
@@ -478,7 +479,7 @@ const lastPreg=tag=>latestBreed(tag)?.result||'';
 function latestBreed(tag){return S.breeding.filter(b=>b.cow===tag).sort((a,b)=>a.date<b.date?1:-1)[0]}
 
 /* ---------- UI state ---------- */
-const VIEWS=[['dashboard','Dashboard'],['herd','Herd'],['breeding','Breeding'],['calving','Calving'],['health','Health'],['weights','Weights'],['pastures','Pastures'],['feed','Feed'],['finance','Finances'],['tasks','Tasks'],['reports','Reports'],['data','Data']];
+const VIEWS=[['dashboard','Dashboard'],['herd','Herd'],['breeding','Breeding'],['calving','Calving'],['health','Health'],['weights','Weights'],['pastures','Pastures'],['water','Water'],['feed','Feed'],['finance','Finances'],['tasks','Tasks'],['reports','Reports'],['data','Data']];
 /* herd filters: the last ones used are remembered on this device */
 const HF_DEF=()=>({status:['Active'],type:[],pasture:[],pasX:false,lot:[],plan:[]}),HF_LS='cowcalf-herd-filters-v1';
 const hfLoad=()=>{const h=HF_DEF(),s=lsGet(HF_LS);if(s&&typeof s==='object'){['status','type','pasture','lot','plan'].forEach(k=>{if(Array.isArray(s[k]))h[k]=s[k].filter(v=>typeof v==='string')});h.pasX=s.pasX===true}return h};
@@ -506,6 +507,7 @@ const COLS={
  health:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animals',v:r=>r.tag,d:r=>{const t=healthTags(r);return `<span class="pc-full">${t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3} more</span>`:chips(r.tag)}</span>${t.length>1?`<span class="pc-short">${chip(t[0])} <span class="pill">+${t.length-1}</span></span>`:''}`}},{h:'Type',v:r=>r.kind},{h:'Product',v:r=>r.product},{h:'Dose',v:r=>r.dose,d:r=>esc([r.dose,r.route].filter(Boolean).join(' '))},{h:'Withdrawal ends',v:r=>wdEnd(r),d:r=>{const e=wdEnd(r);return e?`<span class="${e>=today()?'warn':''}">${dshort(e)}</span>`:'—'}},{h:'Reason',v:r=>r.reason}],
  weights:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Animal',v:r=>r.tag,d:r=>chip(r.tag)},{h:'Kind',v:r=>r.kind},{h:'Weight',v:r=>num(r.weight),d:r=>nf(num(r.weight))+' lb',r:1},{h:'BCS',v:r=>num(r.bcs),r:1},{h:'ADG',v:r=>adg(r),d:r=>{const g=adg(r);return g==null?'—':nf(g,2)+' lb/d'},r:1},{h:'Adj. 205-d',v:r=>r.kind==='Weaning'?adj205(r.tag)?.adj:null,d:r=>{if(r.kind!=='Weaning')return '';const x=adj205(r.tag);return x?.adj?nf(x.adj)+' lb':'—'},r:1}],
  grazing:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Pasture',v:r=>r.pasture},{h:'Action',v:r=>r.action},{h:'Head',v:r=>num(r.head),r:1},{h:'Animals',v:r=>r.tags,d:r=>{const t=healthTags({tag:r.tags});return t.length>4?`${t.slice(0,3).map(x=>chip(x)).join(' ')} <span class="pill">+${t.length-3}</span>`:chips(r.tags)}},{h:'Group / notes',v:r=>r.group,d:r=>esc([r.group,r.notes].filter(Boolean).join(' · '))}],
+ water:[{h:'Date',v:r=>String(r.date||'')+' '+String(r.time||''),d:r=>dshort(r.date)+(r.time?' <span class="muted">'+esc(r.time)+'</span>':'')},{h:'Well or trough',v:r=>r.site},{h:'Meter (gal)',v:r=>num(r.meter),d:r=>r.meter===''||r.meter==null?'':nf(num(r.meter)),r:1},{h:'Pressure',v:r=>num(r.psi),d:r=>r.psi===''||r.psi==null?'':nf(num(r.psi),1)+' psi',r:1},{h:'Level',v:r=>num(r.level),d:r=>r.level===''||r.level==null?'':nf(num(r.level))+'%',r:1},{h:'Notes',v:r=>r.notes}],
  feed:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Item',v:r=>r.item},{h:'Kind',v:r=>r.kind},{h:'In / out',v:r=>r.dir,d:r=>`<span class="pill ${r.dir==='Purchased'?'ok':''}">${r.dir==='Purchased'?'Purchased':'Fed'}</span>`},{h:'Quantity',v:r=>num(r.qty),d:r=>nf(num(r.qty),1)+' '+esc(r.unit||''),r:1},{h:'Cost',v:r=>num(r.cost),d:r=>r.cost?money(num(r.cost)):'—',r:1},{h:'Supplier',v:r=>r.supplier}],
  finance:[{h:'Date',v:r=>r.date,d:r=>dshort(r.date)},{h:'Type',v:r=>r.type,d:r=>`<span class="pill ${r.type==='Income'?'ok':''}">${esc(r.type)}</span>`},{h:'Category',v:r=>r.category},{h:'Animal',v:r=>r.tag,d:r=>r.tag?chip(r.tag):''},{h:'Description',v:r=>r.desc},{h:'Amount',v:r=>(r.type==='Income'?1:-1)*num(r.amount),d:r=>`<span class="${r.type==='Income'?'ok':''}">${money((r.type==='Income'?1:-1)*num(r.amount))}</span>`,r:1}],
  tasks:[{h:'Done',v:r=>r.done,d:r=>`<input type="checkbox" data-done="${esc(r.id)}" ${r.done==='Yes'?'checked':''} aria-label="Mark done">`},{h:'Due',v:r=>r.due,d:r=>`<span class="${r.done!=='Yes'&&r.due<today()?'warn':''}">${dshort(r.due)}</span>`},{h:'Task',v:r=>r.title,d:r=>`<span style="${r.done==='Yes'?'text-decoration:line-through;opacity:.6':''}">${esc(r.title)}</span>`},{h:'Animal',v:r=>r.tag,d:r=>r.tag?chip(r.tag):''},{h:'Notes',v:r=>r.notes}]
@@ -514,7 +516,7 @@ function adg(r){const prev=S.weights.filter(w=>w.tag===r.tag&&w.date<r.date).sor
  if(prev){const d=diff(prev.date,r.date);return d>0?(num(r.weight)-num(prev.weight))/d:null}
  const c=S.calving.find(x=>x.calf===r.tag);const dob=A.get(r.tag)?.dob||c?.date;const d=diff(dob,r.date);
  return c&&num(c.bw)&&d>0?(num(r.weight)-num(c.bw))/d:null}
-const DATEKEY={breeding:'date',calving:'date',health:'date',weights:'date',grazing:'date',feed:'date',finance:'date',tasks:'due'};
+const DATEKEY={water:'date',breeding:'date',calving:'date',health:'date',weights:'date',grazing:'date',feed:'date',finance:'date',tasks:'due'};
 
 function table(col,rows,opts={}){const cols=COLS[col];const st=UI.sort[col]||{i:opts.si??0,d:opts.sd??-1};
  rows=[...rows].sort((a,b)=>{const x=cols[st.i].v(a),y=cols[st.i].v(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true}):x>y?1:x<y?-1:0)*st.d});
@@ -529,8 +531,8 @@ const years=col=>{const k=DATEKEY[col];return [...new Set(S[col].map(r=>yr(r[k])
 const yrDef=c=>c==='calving'?String(new Date().getFullYear()):'';const yrOf=c=>UI.yr[c]??yrDef(c);
 
 /* ---------- views ---------- */
-function listView(col,intro,extra=''){const ys=years(col),y=yrOf(col),dy=yrDef(col);if(dy&&ys.length&&!ys.includes(+dy)){ys.push(+dy);ys.sort((a,b)=>b-a)}
- return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2>${intro?`<p>${intro}</p>`:''}</div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>
+function listView(col,intro,extra='',after=''){const ys=years(col),y=yrOf(col),dy=yrDef(col);if(dy&&ys.length&&!ys.includes(+dy)){ys.push(+dy);ys.sort((a,b)=>b-a)}
+ return `<div class="head lh-${col}"><div><h2>${SCH[col].t}</h2>${intro?`<p>${intro}</p>`:''}</div><div class="bar" style="margin:0">${extra}<button class="btn p" data-add="${col}">+ Add ${SCH[col].one}</button></div></div>${after}
  <div class="bar fbar"><input type="search" id="q-${col}" placeholder="Search ${SCH[col].t.toLowerCase()}…" value="${esc(UI.q[col]||'')}" aria-label="Search">
  ${ys.length?`<select id="y-${col}" aria-label="Year" data-def="${dy}"><option value="">All years</option>${ys.map(v=>`<option ${v==y?'selected':''}>${v}</option>`).join('')}</select>`:''}${fclrBtn(col)}<span class="muted" id="n-${col}"></span></div>${col==='calving'?'<p class="csum" id="csum"></p>':''}<div id="tb"></div>`}
 /* calving page: totals for the calvings shown (year filter + search) */
@@ -698,6 +700,37 @@ function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
  ${S.exposures.filter(x=>!x.dateOut&&x.pasture===p.name).map(x=>`<p style="margin:8px 0 0">Bull ${chip(x.bull)} <span class="muted">in since ${dshort(x.dateIn)}</span></p>`).join('')}<p class="note">${esc(p.forage||'')}${lg?` · Last: ${esc(lg.action)} ${dshort(lg.date)}`:''}</p><div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="showPasture" data-p="${esc(p.name)}">Show animals</button>${here.length?`<button class="btn s" data-act="moveP" data-p="${esc(p.name)}">Move these ${here.length}</button>`:''}${S.exposures.some(x=>!x.dateOut&&x.pasture===p.name)?'':`<button class="btn s" data-act="turnoutP" data-p="${esc(p.name)}">Turn out bull here</button>`}</div></div>`}).join('')}</div>`:'<div class="empty card" style="margin-bottom:22px">No pastures yet. Add your pastures and traps, then assign animals to them from the Herd page.</div>'}
  <h3>Grazing log</h3><div class="bar fbar"><input type="search" id="q-grazing" placeholder="Search grazing log…" value="${esc(UI.q.grazing||'')}" aria-label="Search grazing log">${fclrBtn('grazing')}<span id="n-grazing" class="muted"></span></div><div id="tb"></div>`}
 
+/* ---------- water ----------
+   Readings from a well meter or a trough, typed in or sent by a sensor. Use comes from the meter: the last reading of each day, minus the one before.
+   Cows are counted from pasture moves in the pastures a site waters; calves are left out of "per cow" */
+const hmNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const wT=r=>new Date(String(r.date||'').slice(0,10)+'T'+(/^\d\d:\d\d/.test(r.time||'')?r.time.slice(0,5):'12:00'));
+function waterSites(){const m=new Map();[...S.water].filter(r=>pd(r.date)&&String(r.site||'').trim()).sort((a,b)=>wT(a)-wT(b)).forEach(r=>{const k=String(r.site).trim();if(!m.has(k))m.set(k,{site:k,R:[],serves:''});const o=m.get(k);o.R.push(r);if(String(r.serves||'').trim())o.serves=String(r.serves)});
+ return [...m.values()].map(o=>{const lo=o.site.toLowerCase();o.P=[...new Set([...o.serves.split(/\s*,\s*/).filter(Boolean),...S.pastures.filter(p=>String(p.water||'').trim().toLowerCase()===lo).map(p=>p.name)])];return o}).sort((a,b)=>a.site.localeCompare(b.site))}
+/* cow days (cows and bulls) and calf days in some pastures, from day d0 up to but not including d1 */
+function headDays(ST,P,d0,d1){const end=addDays(today(),1);let c=0,k=0;ST.forEach(s=>{if(!s.from||!P.includes(s.p))return;const a=s.from>d0?s.from:d0,b0=s.to||end,b=b0<d1?b0:d1;if(b>a){const n=diff(a,b);if(s.calf)k+=n;else c+=n}});return {c,k}}
+function waterUse(o,ST){const day=new Map();o.R.forEach(r=>{const m=num(r.meter);if(m==null)return;const d=String(r.date).slice(0,10);day.set(d,{d,m,t:wT(r)})});
+ const D=[...day.values()],out=[];for(let i=1;i<D.length;i++){const a=D[i-1],b=D[i],g=b.m-a.m,days=(b.t-a.t)/864e5;if(g<0){out.push({a,b,reset:1});continue}
+  const h=o.P.length?headDays(ST,o.P,a.d,b.d):{c:0,k:0},n=diff(a.d,b.d);out.push({a,b,g,days,n,h,gpd:days>0?g/days:null,pc:h.c?g/h.c:null})}return out}
+function waterCard(o,ST){const t=today(),L=o.R[o.R.length-1],U=waterUse(o,ST).filter(u=>!u.reset),wk=U.filter(u=>u.b.d>addDays(t,-7)),g7=sum(wk.map(u=>u.g)),d7=sum(wk.map(u=>u.days)),c7=sum(wk.map(u=>u.h.c));
+ const now=o.P.length?headDays(ST,o.P,t,addDays(t,1)):null,lv=num(L.level),ps=num(L.psi),low=lv!=null&&lv<25,def={site:o.site,serves:o.serves};
+ return `<div class="card pcard"><div class="head" style="margin:0"><h3>${esc(o.site)}</h3><button class="btn s" data-addfor="water" data-def='${esc(JSON.stringify(def))}'>+ Reading</button></div>
+ ${low?`<p class="warn" style="margin:8px 0 0"><b>Trough is low: ${nf(lv)}% full.</b></p>`:''}<div class="facts">
+ <div><span>Last reading</span>${dshort(L.date)}${/^\d\d:\d\d/.test(L.time||'')?' '+esc(L.time.slice(0,5)):''}</div>
+ ${lv!=null?`<div><span>Trough level</span><b class="${low?'warn':''}">${nf(lv)}%</b></div>`:''}${ps!=null?`<div><span>Pressure</span>${nf(ps,1)} psi</div>`:''}
+ <div><span>Gallons a day (last 7 days)</span><b>${d7?nf(g7/d7):'—'}</b></div><div><span>Gallons per cow a day</span><b>${c7?nf(g7/c7,1):'—'}</b></div>
+ <div><span>Cattle there now</span>${now?`${nf(now.c)} ${now.c===1?'cow':'cows'}${now.k?`, ${nf(now.k)} ${now.k===1?'calf':'calves'}`:''}`:'—'}</div></div>
+ <p class="note">${o.P.length?'Waters '+esc(o.P.join(', ')):'Fill in “Pastures it waters” on a reading to see use per cow.'}</p>
+ ${U.length?`<div class="bar" style="margin:8px 0 0"><button class="btn s" data-act="waterUse" data-site="${esc(o.site)}">Use by day</button></div>`:''}</div>`}
+function waterView(){const ST=pastureStays(),W=waterSites();
+ const cards=W.length?`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-bottom:22px">${W.map(o=>waterCard(o,ST)).join('')}</div><h3>All readings</h3>`:
+  '<div class="card" style="margin-bottom:22px"><h3>Start with the well meter</h3><p>Add a reading with the number on your water meter. Add another a day or more later, and this page works out the gallons used each day and how much each cow drinks. Pressure and trough level are optional, for when you have gauges or sensors.</p></div>';
+ return listView('water','Well meter and trough readings: water used each day, and how much each cow drinks.','',cards)}
+function waterUseDlg(site){const ST=pastureStays(),o=waterSites().find(x=>x.site===site);if(!o)return;const U=waterUse(o,ST).reverse().slice(0,90);
+ openDlg(`<div class="dh"><h3 style="margin:0">${esc(site)}: use by day</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div><div class="db"><div class="scroll"><table><thead><tr><th>From</th><th>To</th><th class="r">Gallons</th><th class="r">A day</th><th class="r">Cows</th><th class="r">Per cow a day</th></tr></thead><tbody>${U.map(u=>u.reset?`<tr><td class="n">${dshort(u.a.d)}</td><td class="n">${dshort(u.b.d)}</td><td colspan="4" class="muted">Meter went down (replaced or reset?), not counted</td></tr>`:
+  `<tr><td class="n">${dshort(u.a.d)}</td><td class="n">${dshort(u.b.d)}</td><td class="r">${nf(u.g)}</td><td class="r"><b>${u.gpd!=null?nf(u.gpd):'—'}</b></td><td class="r">${u.n&&u.h.c?nf(u.h.c/u.n,u.h.c%u.n?1:0):'—'}</td><td class="r"><b>${u.pc!=null?nf(u.pc,1):'—'}</b></td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Cows means cows and bulls in ${o.P.length?esc(o.P.join(', ')):'the pastures this site waters'}, from your pasture moves; calves are left out. Use is the last meter reading of one day minus the last of an earlier day.</p></div><div class="df"><button type="button" class="btn" data-act="close">Close</button></div>`)}
+
 function feedView(){const inv={};S.feed.forEach(f=>{const k=(f.item||'?')+'|'+(f.unit||'');const o=inv[k]||(inv[k]={item:f.item,unit:f.unit,kind:f.kind,in:0,out:0,cost:0,bq:0});const q=num(f.qty)||0;if(f.dir==='Purchased'){o.in+=q;o.cost+=num(f.cost)||0;o.bq+=q}else o.out+=q});
  const rows=Object.values(inv).sort((a,b)=>(a.item||'').localeCompare(b.item||''));
  return listView('feed','Purchases and feeding, with what is left on hand.')+`<div id="inv" class="card" style="margin-top:18px"><h3>On hand</h3>${rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Kind</th><th class="r">Bought</th><th class="r">Fed</th><th class="r">On hand</th><th class="r">Avg cost / unit</th><th class="r">Value on hand</th></tr></thead><tbody>${rows.map(r=>{const oh=r.in-r.out,uc=r.bq?r.cost/r.bq:null;return `<tr><td>${esc(r.item)}</td><td>${esc(r.kind)}</td><td class="r">${nf(r.in,1)}</td><td class="r">${nf(r.out,1)}</td><td class="r ${oh<0?'warn':''}"><b>${nf(oh,1)} ${esc(r.unit)}</b></td><td class="r">${uc!=null?'$'+nf(uc,2):'—'}</td><td class="r">${uc!=null?money(oh*uc):'—'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">Log a purchase to start tracking inventory.</p>'}</div>`}
@@ -810,6 +843,7 @@ function render(){A=new Map(S.animals.map(a=>[a.tag,a]));const v=view();const ae
  else if(v==='herd'){m.innerHTML=herdView();fillHerd()}
  else if(v==='pastures'){m.innerHTML=pasturesView();fillList('grazing')}
  else if(v==='feed'){m.innerHTML=feedView();fillList('feed')}
+ else if(v==='water'){m.innerHTML=waterView();fillList('water')}
  else if(v==='finance'){m.innerHTML=financeView();UI.yr.finance=$('#y-finance').value;fillList('finance')}
  else if(v==='reports'){m.innerHTML=reportsView();if($('#crfig'))cro.observe($('#crfig'))}
  else if(v==='data')m.innerHTML=dataView();
@@ -850,7 +884,7 @@ function fieldHtml([k,l,t,o,req],r,col){const v=r[k]??'';const id='f_'+k;let inp
   if(t==='s'){const opts=typeof o==='function'?o():o;inp=`<select id="${id}" name="${k}"><option value="">—</option>${[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
   else if(t==='a')inp=`<textarea id="${id}" name="${k}" rows="3">${esc(v)}</textarea>`;
   else if(t==='g'){const multi=(col==='health'&&k==='tag')||(col==='grazing'&&k==='tags');inp=`<div class="combo"><input id="${id}" name="${k}" type="text" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" data-combo="${k}" data-col="${col}" data-multi="${multi?1:0}" placeholder="${multi?'Pick animals or a group below':'Type or pick a tag'}" value="${esc(v)}"><button type="button" class="cbtn" data-cbtn="${id}" aria-label="Show list" tabindex="-1">▾</button><div class="cl" role="listbox" hidden></div></div>`}
-  else inp=`<input id="${id}" name="${k}" type="${t==='d'?'date':t==='n'?'number':'text'}" ${t==='n'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`;
+  else inp=`<input id="${id}" name="${k}" type="${t==='d'?'date':t==='h'?'time':t==='n'?'number':'text'}" ${t==='n'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`;
   return `<label class="${t==='a'?'wide':''}" for="${id}"><span>${esc(l)}${req?'&nbsp;*':''}</span>${inp}</label>`}
 function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,sex:calfKind(rec)}:rec):{...def};const sc=SCH[col];
  openDlg(`<form id="frm" novalidate data-col="${col}"><div class="dh"><h3 style="margin:0">${rec?'Edit':'New'} ${sc.one}</h3><button type="button" class="btn s" data-act="close" aria-label="Close">✕</button></div>
@@ -1126,8 +1160,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  if(d.pick!==undefined){e.stopPropagation();el.checked?UI.sel.add(d.pick):UI.sel.delete(d.pick);selSync();return}
  if(d.tag){e.stopPropagation();if(dlg.contains(el))leaveDlg(()=>animalDetail(d.tag));else animalDetail(d.tag);return}
  if(d.sort){const[c,i]=d.sort.split(':');const st=UI.sort[c];UI.sort[c]={i:+i,d:st&&st.i===+i?-st.d:(c==='animals'?1:-1)};render();return}
- if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':'',...(d.add==='calving'?CALF_DEF:{})});return}
- if(d.addfor){openForm(d.addfor,null,{...(d.addfor==='calving'?CALF_DEF:{}),...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
+ if(d.add){const t=today();openForm(d.add,null,{date:t,due:t,status:'Active',result:'Pending',outcome:'Alive',ease:EASE[0],done:'No',type:d.add==='finance'?'Expense':'',origin:'Raised',kind:d.add==='weights'?'Routine':'',dir:d.add==='feed'?'Purchased':'',...(d.add==='water'?{time:hmNow()}:{}),...(d.add==='calving'?CALF_DEF:{})});return}
+ if(d.addfor){openForm(d.addfor,null,{...(d.addfor==='water'?{time:hmNow()}:{}),...(d.addfor==='calving'?CALF_DEF:{}),...JSON.parse(d.def),outcome:'Alive',ease:EASE[0],status:'Active',date:JSON.parse(d.def).date||today()});return}
  if(d.edit){const[c,id]=d.edit.split(':');const r=S[c].find(x=>x.id===id);if(!r)return;if(c==='animals'&&!el.matches('button')){animalDetail(r.tag);return}openForm(c,r);return}
  if(d.csv){dl(d.csv+'.csv',csv(d.csv),'text/csv');return}
  const a=d.act;
@@ -1153,7 +1187,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tag
  else if(a==='selPreg'){const sel=S.animals.filter(x=>UI.sel.has(x.id));const ok=sel.filter(x=>x.status==='Active'&&isF(x));if(!ok.length){toast('Pick cows or heifers to preg check.');return}pregMany(ok,sel.length-ok.length)}
  else if(a==='pgAll'){document.querySelectorAll('[data-pr]').forEach(s=>s.value=d.v);$('#pf')?.dispatchEvent(new Event('input'))}
  else if(a==='mode')modeTap();
- else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();else if(a==='pasDays')pastureDaysDlg();
+ else if(a==='calvBook')calvBookDlg();else if(a==='treatRec')treatRecDlg();else if(a==='pasDays')pastureDaysDlg();else if(a==='waterUse')waterUseDlg(d.site);
  else if(a==='saleGo'){location.hash='herd';toast('Tick the animals you are selling, then press Sale sheet…')}
  else if(a==='selLot')lotMany(S.animals.filter(x=>UI.sel.has(x.id)));
  else if(a==='selPlan')planMany(S.animals.filter(x=>UI.sel.has(x.id)));
