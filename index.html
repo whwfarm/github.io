@@ -703,10 +703,12 @@ function pasturesView(){const act=S.animals.filter(a=>a.status==='Active');
 /* ---------- water ----------
    Readings from a well meter or a trough, typed in or sent by a sensor. Use comes from the meter: the last reading of each day, minus the one before.
    Cows are counted from pasture moves in the pastures a site waters; calves are left out of "per cow" */
+const pasFix=s=>{const x=String(s||'').trim(),m=pastureNames().find(n=>n.toLowerCase()===x.toLowerCase());return m||x};
+const pasList=s=>[...new Set(String(s||'').split(/\s*,\s*/).filter(Boolean).map(pasFix))];
 const hmNow=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const wT=r=>new Date(String(r.date||'').slice(0,10)+'T'+(/^\d\d:\d\d/.test(r.time||'')?r.time.slice(0,5):'12:00'));
 function waterSites(){const m=new Map();[...S.water].filter(r=>pd(r.date)&&String(r.site||'').trim()).sort((a,b)=>wT(a)-wT(b)).forEach(r=>{const k=String(r.site).trim();if(!m.has(k))m.set(k,{site:k,R:[],serves:''});const o=m.get(k);o.R.push(r);if(String(r.serves||'').trim())o.serves=String(r.serves)});
- return [...m.values()].map(o=>{const lo=o.site.toLowerCase();o.P=[...new Set([...o.serves.split(/\s*,\s*/).filter(Boolean),...S.pastures.filter(p=>String(p.water||'').trim().toLowerCase()===lo).map(p=>p.name)])];return o}).sort((a,b)=>a.site.localeCompare(b.site))}
+ return [...m.values()].map(o=>{const lo=o.site.toLowerCase();o.P=[...new Set([...pasList(o.serves),...S.pastures.filter(p=>String(p.water||'').trim().toLowerCase()===lo).map(p=>p.name)])];return o}).sort((a,b)=>a.site.localeCompare(b.site))}
 /* cow days (cows and bulls) and calf days in some pastures, from day d0 up to but not including d1 */
 function headDays(ST,P,d0,d1){const end=addDays(today(),1);let c=0,k=0;ST.forEach(s=>{if(!s.from||!P.includes(s.p))return;const a=s.from>d0?s.from:d0,b0=s.to||end,b=b0<d1?b0:d1;if(b>a){const n=diff(a,b);if(s.calf)k+=n;else c+=n}});return {c,k}}
 function waterUse(o,ST){const day=new Map();o.R.forEach(r=>{const m=num(r.meter);if(m==null)return;const d=String(r.date).slice(0,10);day.set(d,{d,m,t:wT(r)})});
@@ -880,6 +882,7 @@ function damScores(rec,old){if(S.calving.some(c=>c.dam===rec.dam&&c.id!==rec.id&
 /* one box on a record form */
 const CALF_MORE=['twin','vigor','sire','udder','feet','temper','notes'];
 function fieldHtml([k,l,t,o,req],r,col){const v=r[k]??'';const id='f_'+k;let inp;
+  if(col==='water'&&k==='serves'){const cur=pasList(v),all=[...new Set([...pastureNames(),...cur])];return all.length?`<div class="seg" role="group" aria-label="Pastures it waters"><b>Pastures it waters</b><div>${all.map(x=>`<label><input type="checkbox" name="serves" value="${esc(x)}" ${cur.includes(x)?'checked':''}><i>${esc(x)}</i></label>`).join('')}</div></div>`:'<p class="note wide">Add your pastures on the Pastures page, then tick the ones this well or trough waters.</p>'}
   if(col==='calving'&&k==='twin')return segBox(k,l,o,isTwin(r)?'Twin':'','Single');if(col==='calving'&&SCORES.includes(k))return segBox(k,l,o,v,'Skip');
   if(t==='s'){const opts=typeof o==='function'?o():o;inp=`<select id="${id}" name="${k}"><option value="">—</option>${[...new Set([...opts,...(v&&!opts.includes(v)?[v]:[])])].map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
   else if(t==='a')inp=`<textarea id="${id}" name="${k}" rows="3">${esc(v)}</textarea>`;
@@ -902,7 +905,7 @@ function openForm(col,rec,def={}){const r=rec?(col==='calving'&&rec.sex?{...rec,
 const damOk=t=>{const a=S.animals.find(x=>x.tag===t);return !!a&&isF(a)&&!isCalfClass(a)};
 const damMsg=t=>{const a=S.animals.find(x=>x.tag===t);return !a?`Dam tag ${t} isn’t in your herd. Pick her from the list, or add her in Herd first.`:`${t} is ${a.type?'a '+a.type.toLowerCase():'not marked as a cow'}, so can’t be the dam. Pick a cow or heifer from the list.`};
 async function save(col,old){const fd2=new FormData($('#frm'));const vals={};const err=[];
- SCH[col].f.forEach(([k,l,t,o,req])=>{let v=String(fd2.get(k)??'').trim();if(t==='n'&&v!=='')v=num(v);vals[k]=v;if(req&&(v===''||v==null))err.push(l)});
+ SCH[col].f.forEach(([k,l,t,o,req])=>{let v=String(col==='water'&&k==='serves'?fd2.getAll(k).join(', '):fd2.get(k)??'').trim();if(t==='n'&&v!=='')v=num(v);vals[k]=v;if(req&&(v===''||v==null))err.push(l)});
  if(col==='grazing')vals.tags=[...new Set(healthTags({tag:vals.tags}))].join(', ');
  if(col==='health'){vals.tag=[...new Set(healthTags(vals))].join(', ');if(!vals.tag&&!err.includes(SCH.health.f[0][1]))err.push('Animal tag(s)')}
  const trp=col==='health'&&!old?trPicked():[];if(trp.length>1){const i=err.indexOf('Type');if(i>=0)err.splice(i,1)}
